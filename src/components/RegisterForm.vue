@@ -157,20 +157,10 @@ const handleGoogleCallback = async (response) => {
     if (result.success) {
       success.value = 'Google signup successful!'
       setTimeout(() => {
-        router.push({ name: 'home' })
-      }, 1500)
+        router.push({ name: 'Dashboard' })
+      }, 1000)
     } else {
-      if (result.error?.detail) {
-        error.value = result.error.detail
-      } else if (result.error?.email) {
-        error.value = `Email: ${result.error.email[0]}`
-      } else if (result.error?.non_field_errors) {
-        error.value = result.error.non_field_errors[0]
-      } else if (result.error?.error) {
-        error.value = result.error.error
-      } else {
-        error.value = 'Google signup failed. Please try again.'
-      }
+      error.value = result.error || 'Google signup failed. Please try again.'
     }
   } catch (err) {
     console.error('Google signup error:', err)
@@ -217,27 +207,24 @@ const handleSubmit = async () => {
     return
   }
 
+  if (!/^[A-Za-z0-9_.-]{3,32}$/.test(form.value.username)) {
+    error.value = 'Username must be 3-32 characters: letters, numbers, dot, dash or underscore'
+    loading.value = false
+    return
+  }
+
   try {
     const registrationData = {
       ...form.value,
       fingerprint: fingerprint.value,
     }
 
-    // Store handles the API call and fingerprint header
-    // But wait, authStore.register logic in auth.js line 61 calls /auth/register/
-    // The original code called /registration/ (dj-rest-auth default).
-    // Let's check auth.js again to see where it points.
-    // auth.js: 'https://socratic-production-e023.up.railway.app/auth/register/'
-    // original RegisterForm: 'https://socratic-production-e023.up.railway.app/registration/'
-    // dj-rest-auth default registration endpoint is /registration/.
-    // I should probably stick to what auth.js uses if it is correct, or update auth.js if it is wrong.
-    // However, I see `authStore.register` is implemented in `auth.js` (lines 40-100).
-    // Let's assume authStore.register is the intended way forward.
-
+    // The store sends the fingerprint header. The API replies 202 whether or not the address
+    // is already registered (no account enumeration), so the copy below is deliberately generic.
     const result = await authStore.register(registrationData)
 
     if (result.success) {
-      success.value = 'Registration successful! Please check your email to verify your account.'
+      success.value = 'Almost there! If this email can be registered, a verification link is on its way.'
       const userEmail = form.value.email
 
       form.value = {
@@ -254,7 +241,7 @@ const handleSubmit = async () => {
       }, 2000)
     } else {
       // Result error handling from store
-      error.value = typeof result.error === 'string' ? result.error : 'Registration failed'
+      error.value = result.error || 'Registration failed'
     }
   } catch (err) {
     error.value = 'Network error. Please try again.'

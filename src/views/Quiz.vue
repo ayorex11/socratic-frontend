@@ -398,11 +398,10 @@
 
 <script setup>
 import { ref, computed, onMounted, watch, onUnmounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { API_BASE } from '@/config'
+import { useRoute } from 'vue-router'
+import { api, errorMessage, ApiError } from '@/api/http'
 
 const route = useRoute()
-const router = useRouter()
 
 // Reactive data
 const questions = ref([])
@@ -417,6 +416,7 @@ const reviewMode = ref(false) // New state for review mode after completion
 const timeRemaining = ref(0)
 const quizStartTime = ref(null)
 const totalTimeTaken = ref(0)
+const reviewByQuestion = ref({}) // { questionId: { correct, correct_index, explanation } } after submit
 const results = ref({
   score: 0,
   totalQuestions: 0,
@@ -433,14 +433,7 @@ const currentQuestion = computed(() => {
   return questions.value[currentQuestionIndex.value] || {}
 })
 
-const options = computed(() => {
-  return [
-    currentQuestion.value.option_1,
-    currentQuestion.value.option_2,
-    currentQuestion.value.option_3,
-    currentQuestion.value.option_4,
-  ].filter((option) => option !== undefined && option !== null)
-})
+const options = computed(() => currentQuestion.value.options || [])
 
 const progressPercentage = computed(() => {
   return ((currentQuestionIndex.value + 1) / questions.value.length) * 100
@@ -455,30 +448,15 @@ const fetchQuizQuestions = async () => {
   try {
     loading.value = true
     error.value = ''
-    const documentId = route.params.id
-
-    const response = await fetch(`${API_BASE}/quiz/quizzes/${documentId}/start/`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-
-    if (response.ok) {
-      const data = await response.json()
-      questions.value = data
-      initializeQuiz()
-    } else if (response.status === 401) {
-      router.push('/login')
-    } else if (response.status === 404) {
-      error.value = 'Quiz not found for this document'
-    } else {
-      throw new Error('Failed to fetch quiz questions')
-    }
+    const data = await api.get(`/quizzes/${route.params.id}`)
+    // The API never sends correct answers or explanations before you submit.
+    questions.value = data.questions
+    initializeQuiz()
   } catch (err) {
-    console.error('Error fetching quiz:', err)
-    error.value = 'Failed to load quiz. Please try again.'
+    error.value =
+      err instanceof ApiError && err.status === 404
+        ? 'Quiz not found for this document'
+        : errorMessage(err, 'Failed to load quiz. Please try again.')
   } finally {
     loading.value = false
   }
@@ -486,6 +464,7 @@ const fetchQuizQuestions = async () => {
 
 const initializeQuiz = () => {
   userAnswers.value = {}
+  reviewByQuestion.value = {}
   currentQuestionIndex.value = 0
   quizCompleted.value = false
   showReviewSection.value = false
@@ -504,23 +483,25 @@ const initializeQuiz = () => {
   }
 }
 
+// AI-generated text is untrusted. Escape EVERYTHING first, then add only our own tags, so the
+// v-html output can never contain markup from the model (or from a shared community document).
+const escapeHtml = (text) =>
+  String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+
 const formatQuestionText = (text) => {
   if (!text) return ''
-  return text
+  return escapeHtml(text)
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.*?)\*/g, '<em>$1</em>')
     .replace(/\n/g, '<br>')
 }
 
-const formatOptionText = (text) => {
-  if (!text) return ''
-  return text
-    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.*?)\*/g, '<em>$1</em>')
-    .replace(/\n/g, '<br>')
-    .replace(/\* (.*?)(?=\n|$)/g, '<li>$1</li>')
-    .replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>')
-}
+const formatOptionText = formatQuestionText
 
 const formatTime = (seconds) => {
   const mins = Math.floor(seconds / 60)
@@ -543,30 +524,12 @@ const isQuestionAnswered = (questionId) => {
   return Object.prototype.hasOwnProperty.call(userAnswers.value, questionId)
 }
 
-// New methods for review mode
-const isAnswerCorrect = (questionId) => {
-  const question = questions.value.find((q) => q.id === parseInt(questionId))
-  if (!question || !isQuestionAnswered(questionId)) return false
+// Review mode: the server grades; these helpers only read what it returned.
+const isAnswerCorrect = (questionId) => reviewByQuestion.value[questionId]?.correct === true
 
-  const userAnswerIndex = userAnswers.value[questionId]
-  const userAnswerText = getQuestionOptions(question)[userAnswerIndex]
-  return userAnswerText === question.answer
-}
+const isCorrectAnswer = (question, optionIndex) => question.correct_index === optionIndex
 
-const isCorrectAnswer = (question, optionIndex) => {
-  const optionText = getQuestionOptions(question)[optionIndex]
-  return optionText === question.answer
-}
-
-const getUserAnswerIndex = (questionId) => {
-  return userAnswers.value[questionId] ?? null
-}
-
-const getQuestionOptions = (question) => {
-  return [question.option_1, question.option_2, question.option_3, question.option_4].filter(
-    (option) => option !== undefined && option !== null,
-  )
-}
+const getUserAnswerIndex = (questionId) => userAnswers.value[questionId] ?? null
 
 const getQuestionStatus = (questionId) => {
   if (!isQuestionAnswered(questionId)) return 'Unanswered'
@@ -591,88 +554,31 @@ const jumpToQuestion = (index) => {
 }
 
 const submitAllAnswers = async () => {
-  if (answeredQuestions.value === 0) return
+  if (answeredQuestions.value === 0 || submitting.value) return
 
   try {
     submitting.value = true
-    const documentId = route.params.id
+    // { questionId: optionIndex }: the server grades by index and never trusts a client verdict.
+    const result = await api.post(`/quizzes/${route.params.id}/submit`, { answers: userAnswers.value })
 
-    // Prepare answers in the required format: { questionId: "option_text" }
-    const submissionData = {}
-    Object.entries(userAnswers.value).forEach(([questionId, optionIndex]) => {
-      const question = questions.value.find((q) => q.id === parseInt(questionId))
-      if (question) {
-        const optionText = [
-          question.option_1,
-          question.option_2,
-          question.option_3,
-          question.option_4,
-        ][optionIndex]
-
-        if (optionText) {
-          submissionData[questionId] = optionText
-        }
-      }
-    })
-
-    // Proper JSON parsing and submission
-    const response = await fetch(`${API_BASE}/quiz/quizzes/${documentId}/submit/`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        answers: submissionData,
-      }),
-    })
-
-    if (response.ok) {
-      const result = await response.json()
-
-      // Parse and validate the response with proper JSON handling
-      if (result && typeof result === 'object') {
-        results.value = {
-          score: parseInt(result.score) || 0,
-          totalQuestions: parseInt(result.total_questions) || questions.value.length,
-          percentage: parseFloat(result.percentage) || 0,
-          isPassed: Boolean(result.is_passed),
-          scorePercentage: Math.round(
-            ((parseInt(result.score) || 0) / (parseInt(result.total_questions) || 1)) * 100,
-          ),
-        }
-
-        quizCompleted.value = true
-        showReviewSection.value = false
-        totalTimeTaken.value = Math.floor((Date.now() - quizStartTime.value) / 1000)
-
-        // Save results to localStorage
-        localStorage.setItem(
-          `quiz_results_${documentId}`,
-          JSON.stringify({
-            ...results.value,
-            documentId: documentId,
-            completedAt: new Date().toISOString(),
-            timeTaken: totalTimeTaken.value,
-          }),
-        )
-      } else {
-        throw new Error('Invalid response format from server')
-      }
-    } else {
-      const errorText = await response.text()
-      let errorMessage = `Submission failed: ${response.status}`
-      try {
-        const errorData = JSON.parse(errorText)
-        errorMessage = errorData.error || errorData.detail || errorMessage
-      } catch {
-        errorMessage = errorText || errorMessage
-      }
-      throw new Error(errorMessage)
+    reviewByQuestion.value = Object.fromEntries(result.results.map((r) => [r.question_id, r]))
+    questions.value = questions.value.map((q) => ({
+      ...q,
+      correct_index: reviewByQuestion.value[q.id]?.correct_index,
+      explanation: reviewByQuestion.value[q.id]?.explanation,
+    }))
+    results.value = {
+      score: result.score,
+      totalQuestions: result.total,
+      percentage: result.percentage,
+      isPassed: result.passed,
+      scorePercentage: result.percentage,
     }
+    quizCompleted.value = true
+    showReviewSection.value = false
+    totalTimeTaken.value = Math.floor((Date.now() - quizStartTime.value) / 1000)
   } catch (err) {
-    console.error('Error submitting quiz:', err)
-    error.value = `Failed to submit quiz: ${err.message}`
+    error.value = errorMessage(err, 'Failed to submit quiz. Please try again.')
   } finally {
     submitting.value = false
   }

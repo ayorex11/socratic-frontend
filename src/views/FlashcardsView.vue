@@ -81,7 +81,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { API_BASE } from '@/config'
+import { api, errorMessage, ApiError } from '@/api/http'
+import { normalizeDocument } from '@/api/adapters'
 
 const route = useRoute()
 const router = useRouter()
@@ -108,42 +109,17 @@ const fetchFlashcards = async () => {
   error.value = ''
 
   try {
-    const response = await fetch(`${API_BASE}/socratic/retrieve/${documentId}/`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-
-    if (response.ok) {
-      const data = await response.json()
-      document.value = data
-
-      // Parse flashcards if necessary (sometimes it comes as a string)
-      let rawFlashcards = data.flashcards
-      if (typeof rawFlashcards === 'string') {
-        try {
-          rawFlashcards = JSON.parse(rawFlashcards)
-        } catch {
-          rawFlashcards = []
-        }
-      }
-
-      // Normalize flashcard format: backend sends {term, definition},
-      // frontend expects {front, back}
-      flashcards.value = (rawFlashcards || []).map((card) => ({
-        front: card.front || card.term || card.question || '',
-        back: card.back || card.definition || card.answer || '',
-      }))
-    } else if (response.status === 401) {
-      router.push('/login?session_expired=true')
-    } else {
-      error.value = 'Failed to load document data.'
-    }
+    const data = await api.get(`/documents/${documentId}`)
+    document.value = normalizeDocument(data)
+    flashcards.value = (data.flashcards || []).map((card) => ({
+      front: card.front || '',
+      back: card.back || '',
+    }))
   } catch (err) {
-    console.error('Error fetching flashcards:', err)
-    error.value = 'Network error. Please try again later.'
+    error.value =
+      err instanceof ApiError && err.status === 404
+        ? 'Document not found.'
+        : errorMessage(err, 'Failed to load flashcards.')
   } finally {
     loading.value = false
   }

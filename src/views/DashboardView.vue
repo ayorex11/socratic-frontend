@@ -1,40 +1,41 @@
 <template>
   <div class="dashboard">
     <div class="dashboard-content">
-      <h1>Welcome to Your Dashboard</h1>
-      <p>Start by uploading a PDF to get AI-powered summaries and quizzes.</p>
+      <h1>Your Study Sets</h1>
+      <p>Questions, not summaries. Go through them, then test yourself, until you can answer every one.</p>
 
-      <!-- SSE Connection Status Indicator -->
       <div v-if="sseConnected" class="sse-status connected">
         <span class="status-dot"></span>
         Live updates connected
       </div>
-      <div v-else-if="documents.length > 0 && processingCount > 0" class="sse-status disconnected">
+      <div v-else-if="processingCount > 0" class="sse-status disconnected">
         <span class="status-dot"></span>
         Reconnecting...
       </div>
+
+      <HowItWorks v-if="!loading" :compact="documents.length > 0" />
 
       <!-- Quick Stats -->
       <div v-if="!loading && documents.length > 0" class="quick-stats">
         <div class="stat-card">
           <div class="stat-icon">📚</div>
           <div class="stat-info">
-            <div class="stat-number">{{ documents.length }}</div>
-            <div class="stat-label">Total Documents</div>
+            <div class="stat-number">{{ readyCount }}</div>
+            <div class="stat-label">Study Sets</div>
           </div>
         </div>
         <div class="stat-card">
-          <div class="stat-icon">🎯</div>
+          <div class="stat-icon">❓</div>
           <div class="stat-info">
-            <div class="stat-number">{{ quizCount }}</div>
-            <div class="stat-label">Quizzes Generated</div>
+            <div class="stat-number">{{ totalQuestions }}</div>
+            <div class="stat-label">Questions</div>
           </div>
         </div>
-        <div class="stat-card">
-          <div class="stat-icon">⏱️</div>
+        <div class="stat-card" :class="{ active: totalDue > 0 }">
+          <div class="stat-icon">⏰</div>
           <div class="stat-info">
-            <div class="stat-number">{{ avgProcessingTime }}s</div>
-            <div class="stat-label">Avg. Processing</div>
+            <div class="stat-number">{{ totalDue }}</div>
+            <div class="stat-label">Due Today</div>
           </div>
         </div>
         <div class="stat-card processing" :class="{ active: processingCount > 0 }">
@@ -47,444 +48,124 @@
       </div>
 
       <div class="dashboard-actions">
-        <router-link to="/upload" class="action-button primary"> 📄 Upload Document </router-link>
+        <router-link to="/upload" class="action-button primary"> 📄 New Study Set </router-link>
         <router-link to="/browse" class="action-button secondary">🌐 Browse Community </router-link>
+        <router-link v-if="totalDue > 0 && nextDue" :to="`/sets/${nextDue.document_id}/study`" class="action-button secondary">
+          ⏰ Review {{ totalDue }} due
+        </router-link>
       </div>
 
-      <!-- Recent Documents Section -->
+      <div v-if="error" class="error-banner">
+        {{ error }} <button class="retry-btn" @click="reload">Retry</button>
+      </div>
+
+      <!-- Recent Study Sets -->
       <div v-if="!loading && documents.length > 0" class="recent-documents">
         <div class="section-header">
-          <h2>Recent Documents</h2>
-          <router-link to="/documents" class="view-all-link"> View All → </router-link>
+          <h2>My Study Sets</h2>
         </div>
 
         <div class="documents-grid">
-          <ProcessingCard
-            v-for="doc in recentDocuments"
-            :key="doc.id"
-            :document="doc"
-            :downloading-p-d-f="downloadingPDF[doc.id]"
-            :downloading-audio="downloadingAudio[doc.id]"
-            :deleting="deleting[doc.id]"
-            @download-pdf="downloadPDF"
-            @download-audio="downloadAudio"
-            @view-quiz="viewQuiz"
-            @view-pdf="viewPDF"
-            @view-audio="viewAudio"
-            @view-flashcards="viewFlashcards"
-            @delete="confirmDelete"
+          <SetCard
+            v-for="d in documents"
+            :key="d.id"
+            :doc="d"
+            :summary="summaryById[d.id]"
+            :deleting="deleting === d.id"
+            :downloading="!!downloading[d.id]"
+            :allowed="canDownload(d)"
+            @delete="askDelete"
+            @download="downloadDocx"
           />
         </div>
       </div>
 
       <!-- Empty State -->
-      <div v-else-if="!loading" class="empty-state">
+      <div v-else-if="!loading && !error" class="empty-state">
         <div class="empty-icon">📚</div>
-        <h3>No documents yet</h3>
-        <p>Upload your first document to generate study materials</p>
-        <router-link to="/upload" class="upload-cta-btn"> Upload Your First Document </router-link>
+        <h3>No study sets yet</h3>
+        <p>Upload your lecture notes, slides or past questions. SocraSeek turns them into questions with hints and follow-ups.</p>
+        <router-link to="/upload" class="upload-cta-btn"> Create Your First Study Set </router-link>
       </div>
 
       <!-- Loading State -->
       <div v-if="loading" class="loading-state">
         <div class="spinner"></div>
-        <p>Loading your documents...</p>
-      </div>
-
-      <!-- Toast Notifications -->
-      <div v-if="toastMessage" class="toast" :class="toastType">
-        <span class="toast-icon">{{ toastType === 'success' ? '✅' : '⚠️' }}</span>
-        <span class="toast-message">{{ toastMessage }}</span>
-        <button class="toast-close" @click="toastMessage = ''">×</button>
+        <p>Loading your study sets...</p>
       </div>
 
       <!-- Delete Confirmation Modal -->
-      <div v-if="deleteConfirmId" class="modal-overlay" @click="cancelDelete">
+      <div v-if="confirmId" class="modal-overlay" @click="confirmId = null">
         <div class="modal-content" @click.stop>
           <div class="modal-header">
             <h3>⚠️ Confirm Deletion</h3>
           </div>
           <div class="modal-body">
-            <p>Are you sure you want to delete this document?</p>
-            <p class="warning-text">
-              This action cannot be undone. All associated files (PDF, audio, quiz) will be
-              permanently deleted.
-            </p>
+            <p>Are you sure you want to delete this study set?</p>
+            <p class="warning-text">This action cannot be undone. The questions and your progress on them will be permanently deleted.</p>
           </div>
           <div class="modal-actions">
-            <button class="modal-btn cancel-btn" @click="cancelDelete">Cancel</button>
-            <button class="modal-btn confirm-btn" @click="deleteDocument(deleteConfirmId)">
-              Yes, Delete
-            </button>
+            <button class="modal-btn cancel-btn" @click="confirmId = null">Cancel</button>
+            <button class="modal-btn confirm-btn" @click="doDelete">Yes, Delete</button>
           </div>
         </div>
       </div>
-
-      <!-- PDF Viewer Modal -->
-      <PdfViewerModal
-        :is-open="isPdfModalOpen"
-        :pdf-url="currentPdfUrl"
-        :title="currentDocumentTitle"
-        @close="closePdfModal"
-      />
-
-      <!-- Audio Player Modal -->
-      <AudioPlayerModal
-        :is-open="isAudioModalOpen"
-        :audio-url="currentAudioUrl"
-        :title="currentDocumentTitle"
-        @close="closeAudioModal"
-      />
+      <ToastContainer />
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
-import ProcessingCard from '../components/ProcessingCard.vue'
-import PdfViewerModal from '../components/PdfViewerModal.vue'
-import AudioPlayerModal from '../components/AudioPlayerModal.vue'
-import { useProcessingSSE } from '../composables/useProcessingSSE'
-import { API_BASE } from '@/config'
+import { ref, computed, onMounted, watch } from 'vue'
+import { api } from '@/api/http'
+import { useDocuments } from '@/composables/useDocuments'
+import { useDownload } from '@/composables/useDownload'
+import { useToast } from '@/composables/useToast'
+import SetCard from '@/components/SetCard.vue'
+import HowItWorks from '@/components/HowItWorks.vue'
+import ToastContainer from '@/components/ToastContainer.vue'
 
-const router = useRouter()
-const documents = ref([])
-const loading = ref(true)
-const error = ref('')
-const toastMessage = ref('')
-const toastType = ref('info')
-const downloadingPDF = ref({})
-const downloadingAudio = ref({})
-const deleting = ref({})
-const deleteConfirmId = ref(null)
+const { showToast } = useToast()
+const { documents, loading, error, fetchDocuments, remove, sseConnected, processingCount } = useDocuments({ toast: showToast })
+const { canDownload, downloadDocx, downloading } = useDownload({ toast: showToast })
 
-// Modal States
-const isPdfModalOpen = ref(false)
-const currentPdfUrl = ref('')
-const isAudioModalOpen = ref(false)
-const currentAudioUrl = ref('')
-const currentDocumentTitle = ref('')
+const summary = ref([])
+const confirmId = ref(null)
+const deleting = ref(null)
 
-// SSE composable
-const {
-  isConnected: sseConnected,
-  connectToAllDocuments,
-  disconnect: disconnectSSE,
-} = useProcessingSSE()
+const summaryById = computed(() => Object.fromEntries(summary.value.map((s) => [s.document_id, s])))
+const totalDue = computed(() => summary.value.reduce((n, s) => n + s.due, 0))
+const nextDue = computed(() => [...summary.value].sort((a, b) => b.due - a.due)[0])
+const completed = computed(() => documents.value.filter((d) => d.status === 'COMPLETED'))
+const readyCount = computed(() => completed.value.length)
+const totalQuestions = computed(() => completed.value.reduce((n, d) => n + (d.card_count || 0), 0))
 
-// Computed properties
-const recentDocuments = computed(() => {
-  return [...documents.value]
-    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-    .slice(0, 6)
-})
-
-const quizCount = computed(() => {
-  return documents.value.filter((doc) => doc.quiz_generated).length
-})
-
-const avgProcessingTime = computed(() => {
-  if (documents.value.length === 0) return 0
-  const total = documents.value.reduce((sum, doc) => sum + (doc.processing_time || 0), 0)
-  return Math.round(total / documents.value.length)
-})
-
-const processingCount = computed(() => {
-  return documents.value.filter((doc) => doc.status === 'PROCESSING' || doc.status === 'PENDING')
-    .length
-})
-
-// Methods
-const fetchDocuments = async () => {
+const loadSummary = async () => {
   try {
-    loading.value = true
-    const response = await fetch(`${API_BASE}/socratic/list_processing_results/`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-
-    if (response.ok) {
-      const data = await response.json()
-      documents.value = data
-
-      // Connect to SSE if there are processing documents
-      if (processingCount.value > 0) {
-        setupSSE()
-      }
-    } else if (response.status === 401) {
-      router.push('/login')
-    } else {
-      throw new Error('Failed to fetch documents')
-    }
-  } catch (err) {
-    console.error('Error fetching documents:', err)
-    error.value = 'Failed to load documents. Please try again.'
-    showToast('Failed to load documents', 'error')
-  } finally {
-    loading.value = false
+    summary.value = await api.get('/study/summary')
+  } catch {
+    summary.value = [] // the dashboard works without the progress numbers
   }
 }
-
-// Setup SSE connection
-// Setup SSE connection
-const isConnecting = ref(false)
-let connectionWatchdog = null
-
-const setupSSE = () => {
-  if (sseConnected.value || isConnecting.value) return
-
-  isConnecting.value = true
-
-  connectToAllDocuments(
-    (data) => {
-      // console.log('SSE UPDATE RECEIVED:', data)
-
-      if (data.updates && Array.isArray(data.updates)) {
-        documents.value = documents.value.map((doc) => {
-          const update = data.updates.find((u) => u.id === doc.id)
-          if (update) {
-            console.log('UPDATING DOC:', doc.id, update.status)
-
-            const wasProcessing = doc.status !== 'COMPLETED'
-            if (update.status === 'COMPLETED' && wasProcessing) {
-              showToast(`"${update.document_title}" completed!`, 'success')
-            }
-            return { ...doc, ...update }
-          }
-          return doc
-        })
-      }
-    },
-    () => {
-      showToast('All documents processed!', 'success')
-      disconnectSSE()
-      fetchDocuments()
-    },
-    (err) => {
-      if (err?.error) {
-        console.warn('SSE Error:', err)
-        // showToast('Connection issue', 'error')
-      }
-      isConnecting.value = false // Reset connecting state on error
-    },
-  )
-
-  // Start watchdog to ensure we stay connected while processing
-  if (!connectionWatchdog) {
-    connectionWatchdog = setInterval(() => {
-      if (processingCount.value > 0 && !sseConnected.value && !isConnecting.value) {
-        console.log('Watchdog: Reconnecting SSE...')
-        setupSSE()
-      }
-    }, 5000)
-  }
-
-  setTimeout(() => {
-    isConnecting.value = false
-  }, 1000)
+const reload = async () => {
+  await fetchDocuments()
+  await loadSummary()
 }
 
-onUnmounted(() => {
-  disconnectSSE()
-  if (connectionWatchdog) {
-    clearInterval(connectionWatchdog)
-  }
-})
-
-const viewQuiz = (documentId) => {
-  router.push(`/quiz/${documentId}`)
+const askDelete = (id) => (confirmId.value = id)
+const doDelete = async () => {
+  const id = confirmId.value
+  confirmId.value = null
+  deleting.value = id
+  await remove(id)
+  deleting.value = null
 }
 
-const viewFlashcards = (documentId) => {
-  router.push(`/flashcards/${documentId}`)
-}
-
-const viewPDF = (documentId) => {
-  const doc = documents.value.find((d) => d.id === documentId)
-  if (doc?.pdf_view_url) {
-    currentPdfUrl.value = doc.pdf_view_url
-    currentDocumentTitle.value = doc.document_title || 'Document'
-    isPdfModalOpen.value = true
-  } else {
-    showToast('PDF view URL not available. Please try again later.', 'error')
-  }
-}
-
-const viewAudio = (documentId) => {
-  const doc = documents.value.find((d) => d.id === documentId)
-  if (doc?.audio_view_url) {
-    currentAudioUrl.value = doc.audio_view_url
-    currentDocumentTitle.value = doc.document_title || 'Audio Recording'
-    isAudioModalOpen.value = true
-  } else {
-    showToast('Audio view URL not available. Please try again later.', 'error')
-  }
-}
-
-const closePdfModal = () => {
-  isPdfModalOpen.value = false
-  currentPdfUrl.value = ''
-}
-
-const closeAudioModal = () => {
-  isAudioModalOpen.value = false
-  currentAudioUrl.value = ''
-}
-
-// Download PDF function
-const downloadPDF = async (documentId) => {
-  try {
-    const doc = documents.value.find((d) => d.id === documentId)
-    if (doc && doc.status !== 'COMPLETED') {
-      showToast(
-        `Document is ${doc.status.toLowerCase()}. Please wait for processing to complete.`,
-        'error',
-      )
-      return
-    }
-
-    downloadingPDF.value[documentId] = true
-
-    const response = await fetch(`${API_BASE}/socratic/download_pdf/${documentId}/`, {
-      method: 'GET',
-      credentials: 'include',
-    })
-
-    if (response.ok) {
-      const blob = await response.blob()
-      const filename =
-        response.headers.get('Content-Disposition')?.split('filename=')[1]?.replace(/"/g, '') ||
-        `document_${documentId}.pdf`
-
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = filename
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      window.URL.revokeObjectURL(url)
-
-      showToast('PDF downloaded successfully!', 'success')
-    } else if (response.status === 401) {
-      router.push('/login')
-    } else {
-      showToast('Failed to download PDF', 'error')
-    }
-  } catch (err) {
-    console.error('Error downloading PDF:', err)
-    showToast('Network error. Please try again.', 'error')
-  } finally {
-    downloadingPDF.value[documentId] = false
-  }
-}
-
-const downloadAudio = async (documentId) => {
-  try {
-    const doc = documents.value.find((d) => d.id === documentId)
-    if (doc && doc.status !== 'COMPLETED') {
-      showToast(
-        `Document is ${doc.status.toLowerCase()}. Please wait for processing to complete.`,
-        'error',
-      )
-      return
-    }
-
-    downloadingAudio.value[documentId] = true
-
-    const response = await fetch(`${API_BASE}/socratic/download_audio/${documentId}/`, {
-      method: 'GET',
-      credentials: 'include',
-    })
-
-    if (response.ok) {
-      const blob = await response.blob()
-      const filename =
-        response.headers.get('Content-Disposition')?.split('filename=')[1]?.replace(/"/g, '') ||
-        `audio_${documentId}.mp3`
-
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = filename
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      window.URL.revokeObjectURL(url)
-
-      showToast('Audio downloaded successfully!', 'success')
-    } else if (response.status === 401) {
-      router.push('/login')
-    } else {
-      showToast('Failed to download audio', 'error')
-    }
-  } catch (err) {
-    console.error('Error downloading audio:', err)
-    showToast('Network error. Please try again.', 'error')
-  } finally {
-    downloadingAudio.value[documentId] = false
-  }
-}
-
-// Show toast notification
-const showToast = (message, type = 'info') => {
-  toastMessage.value = message
-  toastType.value = type
-  setTimeout(() => {
-    toastMessage.value = ''
-  }, 4000)
-}
-
-// Delete confirmation
-const confirmDelete = (documentId) => {
-  deleteConfirmId.value = documentId
-}
-
-const cancelDelete = () => {
-  deleteConfirmId.value = null
-}
-
-// Delete document
-const deleteDocument = async (documentId) => {
-  try {
-    deleting.value[documentId] = true
-    deleteConfirmId.value = null
-
-    const response = await fetch(`${API_BASE}/socratic/delete/${documentId}/`, {
-      method: 'DELETE',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-
-    if (response.ok || response.status === 204) {
-      documents.value = documents.value.filter((doc) => doc.id !== documentId)
-      showToast('Document deleted successfully', 'success')
-    } else if (response.status === 401) {
-      router.push('/login')
-    } else if (response.status === 404) {
-      showToast('Document not found', 'error')
-      await fetchDocuments()
-    } else {
-      const errorData = await response.json().catch(() => ({}))
-      showToast(errorData.error || 'Failed to delete document', 'error')
-    }
-  } catch (err) {
-    console.error('Error deleting document:', err)
-    showToast('Network error. Please try again.', 'error')
-  } finally {
-    deleting.value[documentId] = false
-  }
-}
-
-onMounted(() => {
-  fetchDocuments()
-})
+watch(
+  () => completed.value.length,
+  () => loadSummary(),
+)
+onMounted(reload)
 </script>
 
 <style scoped>
@@ -950,4 +631,8 @@ onMounted(() => {
 .confirm-btn:hover {
   background: #c0392b;
 }
+
+.stat-card.active { box-shadow: 0 0 0 2px #27ae60 inset; }
+.error-banner { background: #fff5f5; color: #c53030; border: 1px solid #feb2b2; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; }
+.retry-btn { margin-left: 8px; border: 1px solid #c53030; background: #fff; color: #c53030; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
 </style>

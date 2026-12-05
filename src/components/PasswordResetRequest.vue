@@ -47,10 +47,8 @@
 
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { API_BASE } from '@/config'
+import { api, errorMessage } from '@/api/http'
 
-const router = useRouter()
 const email = ref('')
 const loading = ref(false)
 const error = ref('')
@@ -62,27 +60,11 @@ const handleResetRequest = async () => {
   success.value = ''
 
   try {
-    const response = await fetch(`${API_BASE}/resetpassword/password/reset/`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        email: email.value,
-      }),
-    })
-
-    const data = await response.json()
-
-    if (response.ok) {
-      success.value = data.detail || 'Password reset email has been sent!'
-      email.value = ''
-    } else {
-      error.value =
-        data.email?.[0] || data.detail || 'Failed to send reset email. Please try again.'
-    }
-  } catch (error) {
-    error.value = 'Network error. Please try again.'
+    await api.post('/auth/password/forgot', { email: email.value })
+    success.value = 'If an account exists for that email, a reset link has been sent.'
+    email.value = ''
+  } catch (err) {
+    error.value = errorMessage(err, 'Failed to send reset email. Please try again.')
   } finally {
     loading.value = false
   }

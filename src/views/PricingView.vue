@@ -15,7 +15,7 @@
 
       <div class="pricing-header">
         <h1>Simple, Transparent Pricing</h1>
-        <p>Choose the plan that works best for your learning journey</p>
+        <p>Every plan includes Study, Test and Voice modes and the Socratic tutor. Paid plans unlock deep sets and downloads.</p>
       </div>
 
       <div v-if="locationStore.isLoading" class="loading-state">
@@ -32,43 +32,35 @@
             <div class="price">{{ locationStore.isNigeria ? '₦0' : '$0' }}<span>/month</span></div>
           </div>
           <ul class="features-list">
-            <li>✓ Audio Generation</li>
-            <li>✓ Summary Generation</li>
-            <li>✓ <strong>10+ questions</strong> per summary & quiz</li>
-            <li>✓ <strong>3 generations</strong></li>
-            <li>✓ Community support</li>
+            <li>✓ <strong>3 study sets</strong></li>
+            <li>✓ Up to <strong>150 questions</strong> per set</li>
+            <li>✓ Notes up to ~60,000 characters</li>
+            <li>✓ Study, Test and Voice drill</li>
+            <li>✓ Hints and Socratic tutor</li>
+            <li class="locked">✗ Downloads and printing</li>
           </ul>
-          <button
-            v-if="isLoggedIn"
-            @click="handleFreePlan"
-            class="plan-button secondary"
-            :disabled="isProcessing"
-          >
+          <button v-if="isLoggedIn" @click="handleFreePlan" class="plan-button secondary" :disabled="isProcessing">
             <span v-if="isProcessing">Processing...</span>
             <span v-else>Continue with Free Plan</span>
           </button>
-          <router-link v-else to="/register" class="plan-button secondary">
-            Get Started Free
-          </router-link>
+          <router-link v-else to="/register" class="plan-button secondary"> Get Started Free </router-link>
         </div>
 
         <!-- Pay As You Use Plan -->
         <div class="pricing-card">
           <div class="plan-badge" style="background-color: #9b59b6">Pay As You Use</div>
           <div class="plan-header">
-            <h3>Single Gen</h3>
-            <div class="price">
-              {{ locationStore.isNigeria ? '₦500' : '$1' }}<span>/credit</span>
-            </div>
+            <h3>One Deep Set</h3>
+            <div class="price">{{ locationStore.isNigeria ? '₦500' : '$1' }}<span>/credit</span></div>
             <div v-if="!locationStore.isNigeria" class="coming-soon-badge">Coming Soon</div>
           </div>
           <ul class="features-list">
-            <li>✓ Audio Generation</li>
-            <li>✓ Premium AI Models</li>
-            <li>✓ <strong>Flashcards Generation</strong></li>
-            <li>✓ Export capabilities</li>
-            <li>✓ Unlocked forever for specific doc</li>
-            <li>✓ Top quality output</li>
+            <li>✓ <strong>1 deep set</strong> per credit</li>
+            <li>✓ Up to <strong>300 questions</strong></li>
+            <li>✓ Notes up to ~120,000 characters</li>
+            <li>✓ <strong>Download Q&amp;A notes</strong> (Word) and print</li>
+            <li>✓ Unlocked forever for that set</li>
+            <li>✓ Pay only when you need it</li>
           </ul>
           <button
             v-if="isLoggedIn && locationStore.isNigeria"
@@ -96,22 +88,17 @@
           <div class="plan-badge student-badge">Student Discount</div>
           <div class="plan-header">
             <h3>Student</h3>
-            <div class="price">
-              {{ locationStore.isNigeria ? '₦3,000' : '$4' }}<span>/month</span>
-            </div>
+            <div class="price">{{ locationStore.isNigeria ? '₦3,000' : '$4' }}<span>/month</span></div>
             <div v-if="!locationStore.isNigeria" class="coming-soon-badge">Coming Soon</div>
             <div v-else class="student-requirement">📚 Requires student email</div>
           </div>
           <ul class="features-list">
-            <li>✓ Audio Generation</li>
-            <li>✓ Summary Generation</li>
-            <li>✓ <strong>Flashcards Generation</strong></li>
-            <li>✓ <strong>20+ questions</strong> per summary & quiz</li>
-            <li>✓ <strong>Unlimited generations</strong> at a time</li>
-            <li>✓ No need to delete - generate freely</li>
-            <li>✓ Priority support</li>
-            <li>✓ Export capabilities</li>
-            <li>✓ Community support</li>
+            <li>✓ <strong>Unlimited deep sets</strong></li>
+            <li>✓ Up to <strong>300 questions</strong> each</li>
+            <li>✓ Notes up to ~120,000 characters</li>
+            <li>✓ <strong>Download Q&amp;A notes</strong> (Word) and print</li>
+            <li>✓ Open shared deep sets</li>
+            <li>✓ No need to delete: generate freely</li>
           </ul>
           <button
             v-if="isLoggedIn && locationStore.isNigeria"
@@ -122,11 +109,7 @@
             <span v-if="isProcessing">Processing...</span>
             <span v-else>Get Student Plan</span>
           </button>
-          <router-link
-            v-else-if="!isLoggedIn && locationStore.isNigeria"
-            to="/register?plan=student-ng"
-            class="plan-button student"
-          >
+          <router-link v-else-if="!isLoggedIn && locationStore.isNigeria" to="/register?plan=student-ng" class="plan-button student">
             Get Student Plan
           </router-link>
           <button v-else class="plan-button student disabled" disabled>Coming Soon</button>
@@ -137,21 +120,16 @@
           <div class="plan-badge featured-badge">Most Popular</div>
           <div class="plan-header">
             <h3>Premium</h3>
-            <div class="price">
-              {{ locationStore.isNigeria ? '₦7,500' : '$9' }}<span>/month</span>
-            </div>
+            <div class="price">{{ locationStore.isNigeria ? '₦7,500' : '$9' }}<span>/month</span></div>
             <div v-if="!locationStore.isNigeria" class="coming-soon-badge">Coming Soon</div>
           </div>
           <ul class="features-list">
-            <li>✓ Audio Generation</li>
-            <li>✓ Summary Generation</li>
-            <li>✓ <strong>Flashcards Generation</strong></li>
-            <li>✓ <strong>20+ questions</strong> per summary & quiz</li>
-            <li>✓ <strong>Unlimited generations</strong> at a time</li>
-            <li>✓ No need to delete - generate freely</li>
-            <li>✓ Priority support</li>
-            <li>✓ Export capabilities</li>
-            <li>✓ Community support</li>
+            <li>✓ <strong>Unlimited deep sets</strong></li>
+            <li>✓ Up to <strong>300 questions</strong> each</li>
+            <li>✓ Notes up to ~120,000 characters</li>
+            <li>✓ <strong>Download Q&amp;A notes</strong> (Word) and print</li>
+            <li>✓ Open shared deep sets</li>
+            <li>✓ No school email needed</li>
           </ul>
           <button
             v-if="isLoggedIn && locationStore.isNigeria"
@@ -162,214 +140,40 @@
             <span v-if="isProcessing">Processing...</span>
             <span v-else>Get Premium</span>
           </button>
-          <router-link
-            v-else-if="!isLoggedIn && locationStore.isNigeria"
-            to="/register?plan=premium-ng"
-            class="plan-button primary"
-          >
+          <router-link v-else-if="!isLoggedIn && locationStore.isNigeria" to="/register?plan=premium-ng" class="plan-button primary">
             Get Premium
           </router-link>
           <button v-else class="plan-button primary disabled" disabled>Coming Soon</button>
         </div>
       </div>
 
-      <!-- Feature Comparison Table -->
+      <!-- Feature Comparison -->
       <div v-if="!locationStore.isLoading" class="feature-comparison">
         <h3>Plan Comparison</h3>
         <div class="comparison-table-mobile">
-          <div class="comparison-card">
-            <div class="comparison-card-header">Starter Plan</div>
-            <div class="comparison-item">
-              <span class="feature-label">Audio Generation</span>
-              <span class="feature-value">✓</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Summary Generation</span>
-              <span class="feature-value">✓</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Flashcards Generation</span>
-              <span class="feature-value">-</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Questions per Summary</span>
-              <span class="feature-value">5</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Simultaneous Generations</span>
-              <span class="feature-value">3</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Priority Support</span>
-              <span class="feature-value">-</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Export Capabilities</span>
-              <span class="feature-value">-</span>
-            </div>
-          </div>
-
-          <div class="comparison-card" style="border-top: 4px solid #9b59b6">
-            <div class="comparison-card-header">Single Gen (Pay As You Use)</div>
-            <div class="comparison-item">
-              <span class="feature-label">Audio Generation</span>
-              <span class="feature-value">✓</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Summary Generation</span>
-              <span class="feature-value">✓</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Flashcards Generation</span>
-              <span class="feature-value">✓</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Questions per Summary</span>
-              <span class="feature-value">20+</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Simultaneous Generations</span>
-              <span class="feature-value">1 per credit</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Priority Support</span>
-              <span class="feature-value">-</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Export Capabilities</span>
-              <span class="feature-value">✓</span>
-            </div>
-          </div>
-
-          <div class="comparison-card student-comparison-card">
-            <div class="comparison-card-header">Student Plan</div>
-            <div class="comparison-item">
-              <span class="feature-label">Audio Generation</span>
-              <span class="feature-value">✓</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Summary Generation</span>
-              <span class="feature-value">✓</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Flashcards Generation</span>
-              <span class="feature-value">✓</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Questions per Summary</span>
-              <span class="feature-value">20+</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Simultaneous Generations</span>
-              <span class="feature-value">Unlimited</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Priority Support</span>
-              <span class="feature-value">✓</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Export Capabilities</span>
-              <span class="feature-value">✓</span>
-            </div>
-          </div>
-
-          <div class="comparison-card featured-card">
-            <div class="comparison-card-header">Premium Plan</div>
-            <div class="comparison-item">
-              <span class="feature-label">Audio Generation</span>
-              <span class="feature-value">✓</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Summary Generation</span>
-              <span class="feature-value">✓</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Flashcards Generation</span>
-              <span class="feature-value">✓</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Questions per Summary</span>
-              <span class="feature-value">20+</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Simultaneous Generations</span>
-              <span class="feature-value">Unlimited</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Priority Support</span>
-              <span class="feature-value">✓</span>
-            </div>
-            <div class="comparison-item">
-              <span class="feature-label">Export Capabilities</span>
-              <span class="feature-value">✓</span>
+          <div
+            v-for="(p, pi) in plans"
+            :key="p"
+            class="comparison-card"
+            :class="{ 'student-comparison-card': pi === 2, 'featured-card': pi === 3 }"
+            :style="pi === 1 ? 'border-top: 4px solid #9b59b6' : ''"
+          >
+            <div class="comparison-card-header">{{ p }}</div>
+            <div v-for="r in rows" :key="r.label" class="comparison-item">
+              <span class="feature-label">{{ r.label }}</span>
+              <span class="feature-value">{{ r.v[pi] }}</span>
             </div>
           </div>
         </div>
 
-        <!-- Desktop Table (hidden on mobile) -->
         <div class="comparison-table-desktop">
           <div class="comparison-header">
             <div class="feature-name">Feature</div>
-            <div class="plan-type">Starter</div>
-            <div class="plan-type">Single Gen</div>
-            <div class="plan-type">Student</div>
-            <div class="plan-type">Premium</div>
+            <div v-for="p in plans" :key="p" class="plan-type">{{ p.replace(' Plan', '') }}</div>
           </div>
-
-          <div class="comparison-row">
-            <div class="feature-name">Audio Generation</div>
-            <div class="plan-feature">✓</div>
-            <div class="plan-feature">✓</div>
-            <div class="plan-feature">✓</div>
-            <div class="plan-feature">✓</div>
-          </div>
-
-          <div class="comparison-row">
-            <div class="feature-name">Summary Generation</div>
-            <div class="plan-feature">✓</div>
-            <div class="plan-feature">✓</div>
-            <div class="plan-feature">✓</div>
-            <div class="plan-feature">✓</div>
-          </div>
-
-          <div class="comparison-row">
-            <div class="feature-name">Flashcards Generation</div>
-            <div class="plan-feature">-</div>
-            <div class="plan-feature">✓</div>
-            <div class="plan-feature">✓</div>
-            <div class="plan-feature">✓</div>
-          </div>
-
-          <div class="comparison-row">
-            <div class="feature-name">Questions per Summary</div>
-            <div class="plan-feature">5</div>
-            <div class="plan-feature">20+</div>
-            <div class="plan-feature">20+</div>
-            <div class="plan-feature">20+</div>
-          </div>
-
-          <div class="comparison-row">
-            <div class="feature-name">Simultaneous Generations</div>
-            <div class="plan-feature">3</div>
-            <div class="plan-feature">1 / credit</div>
-            <div class="plan-feature">Unlimited</div>
-            <div class="plan-feature">Unlimited</div>
-          </div>
-
-          <div class="comparison-row">
-            <div class="feature-name">Priority Support</div>
-            <div class="plan-feature">-</div>
-            <div class="plan-feature">-</div>
-            <div class="plan-feature">✓</div>
-            <div class="plan-feature">✓</div>
-          </div>
-
-          <div class="comparison-row">
-            <div class="feature-name">Export Capabilities</div>
-            <div class="plan-feature">-</div>
-            <div class="plan-feature">✓</div>
-            <div class="plan-feature">✓</div>
-            <div class="plan-feature">✓</div>
+          <div v-for="r in rows" :key="r.label" class="comparison-row">
+            <div class="feature-name">{{ r.label }}</div>
+            <div v-for="(v, i) in r.v" :key="i" class="plan-feature">{{ v }}</div>
           </div>
         </div>
       </div>
@@ -379,12 +183,13 @@
         <h3>Available Payment Methods</h3>
         <div class="methods-grid">
           <div v-if="locationStore.isNigeria" class="methods-list">
-            <span>📱 Paystack</span>
+            <span>💳 Card, bank transfer and more, via Bachs</span>
           </div>
           <div v-else class="methods-list">
-            <span>📊 Stripe (Coming Soon)</span>
+            <span>🌍 International payments (Coming Soon)</span>
           </div>
         </div>
+        <p class="price-note">The price you pay is always set by our server, never by this page.</p>
       </div>
     </div>
   </div>
@@ -396,7 +201,7 @@ import { useRouter } from 'vue-router'
 import { useLocationStore } from '@/stores/locationStore'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
-import { API_BASE } from '@/config'
+import { api, errorMessage } from '@/api/http'
 
 const locationStore = useLocationStore()
 const authStore = useAuthStore()
@@ -410,46 +215,25 @@ const isLoggedIn = computed(() => {
   return authStore.isAuthenticated
 })
 
-// Get user email safely
-const getUserEmail = () => {
-  if (!authStore.user) {
-    console.error('No user found in auth store')
-    return null
-  }
-
-  console.log('Full user object:', authStore.user)
-
-  // Try different possible email fields
-  const email = authStore.user.email || authStore.user.user_email || authStore.user.user_email
-
-  if (!email) {
-    console.error('No email found in user object. Available keys:', Object.keys(authStore.user))
-  } else {
-    console.log('Found email:', email)
-  }
-
-  return email
-}
-
 // Toggle location for testing
 const toggleLocation = () => {
   locationStore.setManualLocation(locationStore.isNigeria ? 'US' : 'NG')
 }
 
-// Check if email is a student/educational email
-const isStudentEmail = (email) => {
-  if (!email || !email.includes('@')) {
-    return false
+/**
+ * Start a Bachs checkout. The client only names the product: the server decides the price,
+ * checks student-email eligibility, and returns the hosted checkout URL.
+ */
+const startCheckout = async (product) => {
+  isProcessing.value = true
+  try {
+    const { authorization_url } = await api.post('/payments/initialize', { product })
+    window.location.assign(authorization_url)
+  } catch (error) {
+    showToast(errorMessage(error, 'Payment could not be started. Please try again.'), 'error', 6000)
+  } finally {
+    isProcessing.value = false
   }
-
-  const emailLower = email.toLowerCase()
-  const domain = emailLower.split('@')[1]
-
-  // Keywords that indicate educational institutions
-  const studentKeywords = ['university', 'college', 'school', 'edu', 'ac', 'student']
-
-  // Check if domain contains any student keywords
-  return studentKeywords.some((keyword) => domain.includes(keyword))
 }
 
 // Handle free plan selection for logged-in users
@@ -470,237 +254,47 @@ const handleFreePlan = async () => {
   }
 }
 
-// Handle student plan selection for logged-in users
 const handleStudentPlan = async () => {
   if (!isLoggedIn.value) {
     router.push('/register?plan=student-ng')
     return
   }
-
-  if (!locationStore.isNigeria) {
-    return
-  }
-
-  isProcessing.value = true
-
-  try {
-    // Get user email safely
-    const userEmail = getUserEmail()
-
-    if (!userEmail) {
-      showToast(
-        'Unable to retrieve your email. Please ensure your account has a valid email address.',
-        'error',
-      )
-      isProcessing.value = false
-      return
-    }
-
-    // Validate student email
-    if (!isStudentEmail(userEmail)) {
-      showToast(
-        'Student plan requires a student or educational email address. Your email must contain one of: university, college, school, edu, ac, or student.',
-        'warning',
-        6000,
-      )
-      isProcessing.value = false
-      return
-    }
-
-    console.log('Initiating student plan payment for email:', userEmail)
-
-    // Call your payment endpoint with authorization
-    const response = await fetch(`${API_BASE}/payment/initialize_deposit/`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        amount: 3000, // ₦3,000 for Student plan
-        email: userEmail,
-      }),
-    })
-
-    console.log('Payment response status:', response.status)
-
-    if (!response.ok) {
-      const errorText = await response.text()
-      console.error('Payment error response:', errorText)
-      throw new Error(`Payment initialization failed: ${response.status} - ${errorText}`)
-    }
-
-    const data = await response.json()
-    console.log('Payment response data:', data)
-
-    // Handle multiple possible response structures from Paystack
-    const authUrl =
-      data.data?.data?.authorization_url || data.data?.authorization_url || data.authorization_url
-
-    if (authUrl) {
-      // Redirect to Paystack payment page
-      window.location.href = authUrl
-    } else {
-      console.error('Invalid payment response structure:', data)
-      showToast(
-        'Payment server did not return authorization URL. Please contact support if this persists.',
-        'error',
-        6000,
-      )
-    }
-  } catch (error) {
-    console.error('Payment error:', error)
-    showToast(`Payment initialization failed: ${error.message}. Please try again.`, 'error')
-  } finally {
-    isProcessing.value = false
-  }
+  if (!locationStore.isNigeria) return
+  await startCheckout('student') // the API rejects non-academic addresses with a clear message
 }
 
-// Handle Single Generation (PAYU) for logged-in users
 const handlePayUPlan = async () => {
   if (!isLoggedIn.value) {
     router.push('/register?plan=payu')
     return
   }
-
-  if (!locationStore.isNigeria) {
-    return
-  }
-
-  isProcessing.value = true
-
-  try {
-    const userEmail = getUserEmail()
-
-    if (!userEmail) {
-      alert('Unable to retrieve your email. Please ensure your account has a valid email address.')
-      return
-    }
-
-    console.log('Initiating PAYU payment for email:', userEmail)
-
-    const response = await fetch(`${API_BASE}/payment/initialize_payu/`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        amount: 500, // ₦500 for single generation
-        email: userEmail,
-      }),
-    })
-
-    console.log('Payment response status:', response.status)
-
-    if (!response.ok) {
-      const errorText = await response.text()
-      console.error('Payment error response:', errorText)
-      throw new Error(`Payment initialization failed: ${response.status} - ${errorText}`)
-    }
-
-    const data = await response.json()
-    console.log('Payment response data:', data)
-
-    const authUrl =
-      data.data?.data?.authorization_url || data.data?.authorization_url || data.authorization_url
-
-    if (authUrl) {
-      window.location.href = authUrl
-    } else {
-      console.error('Invalid payment response structure:', data)
-      showToast(
-        'Payment server did not return authorization URL. Please contact support if this persists.',
-        'error',
-        6000,
-      )
-    }
-  } catch (error) {
-    console.error('Payment error:', error)
-    showToast(`Payment initialization failed: ${error.message}. Please try again.`, 'error')
-  } finally {
-    isProcessing.value = false
-  }
+  if (!locationStore.isNigeria) return
+  await startCheckout('credit')
 }
 
-// Handle premium plan selection for logged-in users
 const handlePremiumPlan = async () => {
   if (!isLoggedIn.value) {
     router.push('/register?plan=premium-ng')
     return
   }
-
-  if (!locationStore.isNigeria) {
-    return
-  }
-
-  isProcessing.value = true
-
-  try {
-    // Get user email safely
-    const userEmail = getUserEmail()
-
-    if (!userEmail) {
-      alert('Unable to retrieve your email. Please ensure your account has a valid email address.')
-      return
-    }
-
-    console.log('Initiating payment for email:', userEmail)
-
-    // Call your payment endpoint with authorization
-    const response = await fetch(`${API_BASE}/payment/initialize_deposit/`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        amount: 7500, // ₦7,500 for Nigeria
-        email: userEmail,
-      }),
-    })
-
-    console.log('Payment response status:', response.status)
-
-    if (!response.ok) {
-      const errorText = await response.text()
-      console.error('Payment error response:', errorText)
-      throw new Error(`Payment initialization failed: ${response.status} - ${errorText}`)
-    }
-
-    const data = await response.json()
-    console.log('Payment response data:', data)
-
-    // Handle multiple possible response structures from Paystack
-    const authUrl =
-      data.data?.data?.authorization_url || data.data?.authorization_url || data.authorization_url
-
-    if (authUrl) {
-      // Redirect to Paystack payment page
-      window.location.href = authUrl
-    } else {
-      console.error('Invalid payment response structure:', data)
-      showToast(
-        'Payment server did not return authorization URL. Please contact support if this persists.',
-        'error',
-        6000,
-      )
-    }
-  } catch (error) {
-    console.error('Payment error:', error)
-    showToast(`Payment initialization failed: ${error.message}. Please try again.`, 'error')
-  } finally {
-    isProcessing.value = false
-  }
+  if (!locationStore.isNigeria) return
+  await startCheckout('premium')
 }
+
+const rows = [
+  { label: 'Study, Test and Voice modes', v: ['✓', '✓', '✓', '✓'] },
+  { label: 'Socratic tutor and hints', v: ['✓', '✓', '✓', '✓'] },
+  { label: 'Spaced repetition', v: ['✓', '✓', '✓', '✓'] },
+  { label: 'Study sets', v: ['3', '1 per credit', 'Unlimited', 'Unlimited'] },
+  { label: 'Questions per set', v: ['Up to 150', 'Up to 300', 'Up to 300', 'Up to 300'] },
+  { label: 'Notes length', v: ['~60,000 chars', '~120,000 chars', '~120,000 chars', '~120,000 chars'] },
+  { label: 'Download Q&A notes (Word) and print', v: ['-', '✓ that set', '✓', '✓'] },
+  { label: 'Open shared deep sets', v: ['-', '-', '✓', '✓'] },
+]
+const plans = ['Starter', 'Single Deep Set', 'Student Plan', 'Premium Plan']
 
 onMounted(() => {
   locationStore.detectUserLocation()
-  // Debug: log auth state
-  console.log('Auth state on mount:', {
-    isAuthenticated: authStore.isAuthenticated,
-    user: authStore.user,
-  })
 })
 </script>
 
@@ -1353,4 +947,7 @@ onMounted(() => {
     border: 2px solid #27ae60;
   }
 }
+
+.features-list li.locked { color: #9aa5b1; }
+.price-note { text-align: center; color: #7b8794; font-size: 0.85rem; margin-top: 14px; }
 </style>

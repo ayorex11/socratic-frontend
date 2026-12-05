@@ -299,9 +299,9 @@ const STAGE_CONFIG = {
 const stages = [
   { key: 'extracting_text', label: 'Extract' },
   { key: 'generating_summary', label: 'AI Process' },
+  { key: 'creating_quiz', label: 'Quiz' },
   { key: 'creating_pdf', label: 'PDF' },
-  { key: 'generating_audio', label: 'Audio' },
-  { key: 'creating_quiz', label: 'Quiz' }
+  { key: 'generating_audio', label: 'Audio' }
 ]
 
 const currentStageConfig = computed(() => {

@@ -77,10 +77,9 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { API_BASE } from '@/config'
+import { useRoute } from 'vue-router'
+import { api, errorMessage } from '@/api/http'
 
-const router = useRouter()
 const route = useRoute()
 
 const passwordForm = ref({
@@ -93,16 +92,12 @@ const success = ref('')
 const showNewPassword = ref(false)
 const showConfirmPassword = ref(false)
 
-// Extract uid and token from URL parameters
-const uid = ref('')
+// The e-mailed link is /reset-password?token=...
 const token = ref('')
 
 onMounted(() => {
-  // Get uid and token from route parameters
-  uid.value = route.params.uid
-  token.value = route.params.token
-
-  if (!uid.value || !token.value) {
+  token.value = typeof route.query.token === 'string' ? route.query.token : ''
+  if (!token.value) {
     error.value = 'Invalid reset link. Please request a new password reset.'
   }
 })
@@ -126,41 +121,15 @@ const handleResetConfirm = async () => {
   }
 
   try {
-    const response = await fetch(`${API_BASE}/resetpassword/password/reset/confirm/`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        new_password1: passwordForm.value.new_password1,
-        new_password2: passwordForm.value.new_password2,
-        uid: uid.value,
-        token: token.value,
-      }),
+    await api.post('/auth/password/reset', {
+      token: token.value,
+      new_password: passwordForm.value.new_password1,
     })
-
-    const data = await response.json()
-
-    if (response.ok) {
-      success.value = data.detail || 'Password has been reset successfully!'
-      passwordForm.value.new_password1 = ''
-      passwordForm.value.new_password2 = ''
-    } else {
-      // Handle validation errors
-      if (data.new_password2) {
-        error.value = data.new_password2.join(' ')
-      } else if (data.new_password1) {
-        error.value = data.new_password1.join(' ')
-      } else if (data.token) {
-        error.value = 'Invalid or expired reset token. Please request a new password reset.'
-      } else if (data.detail) {
-        error.value = data.detail
-      } else {
-        error.value = 'Failed to reset password. Please try again.'
-      }
-    }
-  } catch (error) {
-    error.value = 'Network error. Please try again.'
+    success.value = 'Password has been reset successfully! You can now sign in.'
+    passwordForm.value.new_password1 = ''
+    passwordForm.value.new_password2 = ''
+  } catch (err) {
+    error.value = errorMessage(err, 'Failed to reset password. The link may have expired.')
   } finally {
     loading.value = false
   }

@@ -58,7 +58,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { API_BASE } from '@/config'
+import { api, errorMessage } from '@/api/http'
 
 const route = useRoute()
 const email = ref('')
@@ -95,39 +95,11 @@ const resendVerification = async () => {
   }
 
   try {
-    console.log('Resending verification to:', targetEmail)
-
-    const response = await fetch(`${API_BASE}/registration/resend-email/`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        email: targetEmail,
-      }),
-    })
-
-    console.log('Resend response status:', response.status)
-    const data = await response.json()
-    console.log('Resend response data:', data)
-
-    if (response.ok) {
-      success.value = 'Verification email sent successfully! Please check your inbox.'
-    } else if (response.status === 404) {
-      error.value =
-        'Account not found. Please check your email address or register for a new account.'
-    } else {
-      if (data.detail) {
-        error.value = data.detail
-      } else if (data.email) {
-        error.value = `Email error: ${data.email.join(' ')}`
-      } else {
-        error.value = 'Failed to send verification email. Please try again.'
-      }
-    }
+    // Always answers the same way, so it never reveals whether an account exists.
+    await api.post('/auth/resend-verification', { email: targetEmail })
+    success.value = 'If that account needs verification, a new link is on its way. Please check your inbox.'
   } catch (err) {
-    console.error('Resend verification error:', err)
-    error.value = 'Network error. Please try again.'
+    error.value = errorMessage(err, 'Failed to send verification email. Please try again.')
   } finally {
     loading.value = false
   }

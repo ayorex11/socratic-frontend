@@ -21,9 +21,9 @@ export default defineConfig(({ mode }) => {
         open: true,
         proxy: {
           '/api': {
-            target: env.VITE_API_URL || 'http://localhost:8000',
+            // The Rust API serves everything under /api/v1, so no path rewriting.
+            target: env.VITE_DEV_PROXY_TARGET || 'http://localhost:8080',
             changeOrigin: true,
-            rewrite: (path) => path.replace(/^\/api/, ''),
           },
         },
       },

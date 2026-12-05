@@ -2,18 +2,18 @@
   <div class="file-upload-container">
     <div class="upload-card">
       <div class="upload-header">
-        <h1>Create Study Materials</h1>
-        <p>Upload your documents to generate summaries, Q&A, and quizzes</p>
+        <h1>Create a study set</h1>
+        <p>Upload your notes. SocraSeek turns them into questions you can answer, with hints and follow-ups. If your notes are already Q&amp;A, they're kept as they are.</p>
       </div>
 
       <form @submit.prevent="handleUpload" class="upload-form">
         <!-- Document Title -->
         <div class="input-group">
-          <label>Document Title *</label>
+          <label>Title *</label>
           <input
             v-model="form.document_title"
             type="text"
-            placeholder="Enter a title for your document"
+            placeholder="e.g. CYB 406 Cyber Law"
             required
             :disabled="uploading"
           />
@@ -128,7 +128,7 @@
         <!-- Upload Progress -->
         <div v-if="uploading" class="upload-progress">
           <div class="progress-header">
-            <span>Processing your document...</span>
+            <span>Uploading…</span>
             <span>{{ uploadProgress }}%</span>
           </div>
           <div class="progress-bar">
@@ -146,7 +146,7 @@
         <div v-if="error" class="error-message">
           {{ error }}
           <div v-if="isGenerationLimitError" class="upgrade-prompt">
-            <p>You've reached the free generation limit.</p>
+            <p>You've used your 3 free study sets.</p>
             <router-link to="/pricing" class="upgrade-link">Upgrade to Premium</router-link>
           </div>
         </div>
@@ -159,13 +159,13 @@
               v-model="usePremium"
               :disabled="premiumCredits <= 0 || uploading"
             />
-            <span class="toggle-text">Use Premium Generation (Costs 1 Credit)</span>
+            <span class="toggle-text">Make this a deep set (costs 1 credit)</span>
             <span class="credit-balance"> (Balance: {{ premiumCredits }}) </span>
           </label>
           <p class="premium-toggle-hint" v-if="premiumCredits <= 0">
             You have no premium credits.
-            <router-link to="/pricing">Buy a single generation credit</router-link> to unlock
-            premium AI models, flashcards, and unrestricted downloads.
+            <router-link to="/pricing">Buy a deep-set credit</router-link> for a deep set: up to 300
+            questions from much longer notes.
           </p>
         </div>
 
@@ -182,7 +182,7 @@
         <!-- Premium Badge for Free Users -->
         <div v-if="!userStore.user?.premium_user" class="free-user-notice">
           <div class="premium-badge">Free</div>
-          <p>You have {{ remainingGenerations }} free generations remaining.</p>
+          <p>You have {{ remainingGenerations }} free study sets left.</p>
           <p v-if="premiumCredits > 0" class="premium-credits-notice">
             You also have {{ premiumCredits }} premium credit(s) available.
           </p>
@@ -196,7 +196,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { API_BASE } from '@/config'
+import { api, errorMessage, ApiError } from '@/api/http'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -230,56 +230,23 @@ const canSubmit = computed(() => {
   return hasTitle && hasStudyMaterial
 })
 
+const limitReached = ref(false)
 const isGenerationLimitError = computed(() => {
-  return error.value?.includes('free users') || error.value?.includes('generation limit')
+  return limitReached.value
 })
 
-// FIXED: Calculate remaining generations correctly
 const remainingGenerations = computed(() => {
-  // If premium user, show unlimited
-  if (userStore.user?.premium_user) {
-    return '∞'
-  }
-
-  // For free users: 3 total generations allowed, subtract what they've used
-  const usedGenerations = userStore.user?.number_of_generations || 0
-  const remaining = 3 - usedGenerations
-  return Math.max(0, remaining)
+  if (userStore.user?.premium_user) return '∞'
+  return userStore.user?.remaining_generations ?? 0
 })
 
 const premiumCredits = computed(() => {
   return userStore.user?.premium_credits || 0
 })
 
-// Method to refresh user data from backend
+// Re-read the account so the remaining-generations counter is exact (server is the source of truth).
 const refreshUserData = async () => {
-  try {
-    const response = await fetch(`${API_BASE}/auth/user/`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-
-    if (response.ok) {
-      const userData = await response.json()
-      // Update the user store with fresh data
-      if (authStore.setUser) {
-        authStore.setUser(userData)
-      } else {
-        authStore.user = userData
-      }
-      console.log(
-        'User data refreshed. Used generations:',
-        userData.number_of_generations,
-        'Remaining:',
-        3 - userData.number_of_generations,
-      )
-    }
-  } catch (err) {
-    console.error('Failed to refresh user data:', err)
-  }
+  await authStore.refreshUser()
 }
 
 // Helper methods
@@ -416,6 +383,7 @@ const handleUpload = async () => {
   if (!userStore.user?.premium_user && remainingGenerations.value <= 0) {
     if (!(usePremium.value && premiumCredits.value > 0)) {
       error.value = 'You have reached your free generation limit. Please upgrade to premium.'
+      limitReached.value = true
       return
     }
   }
@@ -426,85 +394,45 @@ const handleUpload = async () => {
   uploadProgress.value = 0
   error.value = ''
   success.value = ''
+  limitReached.value = false
 
   try {
-    // Create FormData with correct field names matching backend
     const formData = new FormData()
     formData.append('document_title', form.value.document_title.trim())
     formData.append('study_material', form.value.study_material)
-    formData.append('use_premium', usePremium.value)
-
-    // Add past questions if present
+    formData.append('use_credit', String(usePremium.value))
     if (form.value.past_questions) {
       formData.append('past_questions', form.value.past_questions)
     }
 
-    // Simulate progress
+    // fetch() cannot report upload progress, so this is a visual indicator only (capped at 90%).
     const progressInterval = setInterval(() => {
-      if (uploadProgress.value < 90) {
-        uploadProgress.value += 10
-      }
+      if (uploadProgress.value < 90) uploadProgress.value += 10
     }, 300)
 
-    // Make API request
-    const response = await fetch(`${API_BASE}/socratic/create_processing/`, {
-      method: 'POST',
-      credentials: 'include',
-      body: formData,
-    })
-
-    clearInterval(progressInterval)
+    try {
+      await api.upload('/documents', formData)
+    } finally {
+      clearInterval(progressInterval)
+    }
     uploadProgress.value = 100
 
-    const data = await response.json()
-
-    if (response.ok) {
-      // Success (202 ACCEPTED)
-      success.value = 'Document uploaded successfully! Processing in background...'
-      progressMessage.value = 'Upload complete! Redirecting...'
-
-      // Refresh user data to update remaining generation count
-      await refreshUserData()
-
-      // Redirect to documents page after short delay
-      setTimeout(() => {
-        router.push('/dashboard')
-      }, 1500)
-    } else if (response.status === 403) {
-      // Generation limit reached
-      error.value = data.error || 'Generation limit reached. Please upgrade to premium.'
-      // Refresh user data to show accurate remaining count
-      await refreshUserData()
-    } else if (response.status === 401) {
-      // Unauthorized
-      error.value = 'Session expired. Please log in again.'
-      setTimeout(() => router.push('/login'), 2000)
-    } else if (response.status === 400) {
-      // Validation errors
-      const errors = []
-      if (data.study_material) {
-        errors.push(
-          `Study Material: ${Array.isArray(data.study_material) ? data.study_material.join(' ') : data.study_material}`,
-        )
-      }
-      if (data.past_questions) {
-        errors.push(
-          `Past Questions: ${Array.isArray(data.past_questions) ? data.past_questions.join(' ') : data.past_questions}`,
-        )
-      }
-      if (data.document_title) {
-        errors.push(
-          `Document Title: ${Array.isArray(data.document_title) ? data.document_title.join(' ') : data.document_title}`,
-        )
-      }
-      error.value = errors.length > 0 ? errors.join('. ') : data.detail || 'Validation error'
-    } else {
-      // Other errors
-      error.value = data.error || data.detail || 'Upload failed. Please try again.'
-    }
+    success.value = 'Uploaded! Your questions are being written…'
+    progressMessage.value = 'Upload complete! Redirecting...'
+    await refreshUserData()
+    setTimeout(() => router.push('/dashboard'), 1200)
   } catch (err) {
-    console.error('Upload error:', err)
-    error.value = 'Network error. Please check your connection and try again.'
+    uploadProgress.value = 0
+    if (err instanceof ApiError && err.status === 402) {
+      // Quota / credit problem: the API's message says exactly what to do.
+      limitReached.value = true
+      error.value = err.message
+      await refreshUserData()
+    } else if (err instanceof ApiError && err.status === 429) {
+      error.value = 'You are uploading too quickly. Please wait a moment and try again.'
+    } else {
+      error.value = errorMessage(err, 'Upload failed. Please try again.')
+    }
   } finally {
     uploading.value = false
   }

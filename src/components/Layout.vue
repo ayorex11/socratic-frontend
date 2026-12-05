@@ -1,9 +1,9 @@
 <template>
-  <div class="layout" :class="{ 'hiatus-layout': isHiatus }">
+  <div class="layout">
     <!-- Route transition loading bar -->
     <div class="route-loading-bar" :class="{ active: isRouteLoading }"></div>
 
-    <nav class="navbar" v-if="!isHiatus">
+    <nav class="navbar">
       <div class="nav-container">
         <!-- Logo -->
         <div class="nav-logo">
@@ -29,6 +29,9 @@
         <div class="nav-links" :class="{ 'mobile-open': isMobileMenuOpen }">
           <router-link to="/pricing" class="nav-link" @click="closeMobileMenu">
             Pricing
+          </router-link>
+          <router-link to="/browse" class="nav-link" @click="closeMobileMenu">
+            Community
           </router-link>
           <router-link
             to="/dashboard"
@@ -68,18 +71,18 @@
     </nav>
 
     <!-- Welcome Animation -->
-    <WelcomeAnimation v-if="showWelcome && !isHiatus" @close="showWelcome = false" />
+    <WelcomeAnimation v-if="showWelcome" @close="showWelcome = false" />
 
     <!-- Toast Notifications -->
     <ToastContainer />
 
     <!-- Main Content — only render after auth state is resolved -->
-    <main class="main-content" :class="{ 'hiatus-content': isHiatus }" v-if="authStore.authReady || isHiatus">
+    <main class="main-content" v-if="authStore.authReady">
       <router-view />
     </main>
 
     <!-- Auth loading state — shown while verifying session -->
-    <main class="main-content auth-loading-state" v-else-if="!isHiatus">
+    <main class="main-content auth-loading-state" v-else>
       <div class="auth-loading-spinner">
         <div class="spinner-ring"></div>
         <p class="spinner-text">Loading...</p>
@@ -89,28 +92,16 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import WelcomeAnimation from './WelcomeAnimation.vue'
 import ToastContainer from './ToastContainer.vue'
 
+defineOptions({ name: 'AppLayout' })
+
 const authStore = useAuthStore()
 const router = useRouter()
-const route = useRoute()
-const isHiatus = computed(() => route.path === '/')
-
-watch(
-  isHiatus,
-  (newVal) => {
-    if (newVal) {
-      document.body.classList.add('hiatus-layout-body')
-    } else {
-      document.body.classList.remove('hiatus-layout-body')
-    }
-  },
-  { immediate: true },
-)
 
 const showWelcome = ref(false)
 const isMobileMenuOpen = ref(false)
@@ -418,14 +409,6 @@ onUnmounted(() => {
   min-height: calc(100vh - clamp(60px, 8vw, 70px));
 }
 
-.hiatus-layout {
-  background-color: #1a1a2e;
-}
-
-.hiatus-content {
-  min-height: 100vh;
-}
-
 /* Mobile Overlay */
 .mobile-overlay {
   position: fixed;
@@ -631,10 +614,3 @@ onUnmounted(() => {
   }
 }
 </style>
-
-<style>
-body.hiatus-layout-body {
-  background-color: #1a1a2e !important;
-}
-</style>
-

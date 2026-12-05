@@ -2,11 +2,8 @@
   <div class="browse-page">
     <div class="page-header">
       <div class="header-content">
-        <h1>Browse Community Documents</h1>
-        <p v-if="user?.premium_user" class="premium-badge">
-          ⭐ Premium Access - Browse all documents
-        </p>
-        <p v-else>Discover documents shared by the community</p>
+        <h1>Browse Community Study Sets</h1>
+        <p>Discover Q&amp;A sets shared by other students. Your progress on them is yours alone.</p>
       </div>
       <div class="header-actions">
         <router-link to="/dashboard" class="back-button"> ← Back to Dashboard </router-link>
@@ -14,475 +11,150 @@
       </div>
     </div>
 
-    <!-- Search and Filter Section -->
     <div class="search-filter-section">
       <div class="search-box">
-        <input
-          v-model="searchQuery"
-          type="text"
-          placeholder="Search by title..."
-          class="search-input"
-          @input="debouncedSearch"
-        />
+        <input v-model="q" type="text" placeholder="Search by title or author..." class="search-input" aria-label="Search sets" />
         <span class="search-icon">🔍</span>
       </div>
-
       <div class="filter-group">
-        <div class="filter-item">
-          <label for="quiz-filter">Filter:</label>
-          <select id="quiz-filter" v-model="quizFilter">
-            <option value="all">All Documents</option>
-            <option value="with_quiz">With Quiz</option>
-            <option value="without_quiz">Without Quiz</option>
-          </select>
-        </div>
-
         <div class="filter-item">
           <label for="sort-select">Sort by:</label>
           <select id="sort-select" v-model="sortBy">
             <option value="newest">Newest First</option>
-            <option value="oldest">Oldest First</option>
             <option value="title_asc">Title (A-Z)</option>
             <option value="title_desc">Title (Z-A)</option>
-            <option value="most_quizzes">Most Quizzes</option>
+            <option value="most_questions">Most Questions</option>
           </select>
         </div>
       </div>
     </div>
 
-    <!-- Results Summary -->
-    <div v-if="!loading && documents.length > 0" class="results-summary">
+    <div v-if="error" class="no-results"><h3>{{ error }}</h3></div>
+
+    <div v-if="!loading && items.length > 0" class="results-summary">
       <div class="summary-text">
-        <strong>{{ filteredDocuments.length }}</strong>
-        {{ filteredDocuments.length === 1 ? 'document' : 'documents' }} found
-        <span v-if="searchQuery" class="search-term"> for "{{ searchQuery }}" </span>
+        <strong>{{ shown.length }}</strong> {{ shown.length === 1 ? 'set' : 'sets' }} found
+        <span v-if="q" class="search-term"> for "{{ q }}"</span>
       </div>
-      <button v-if="hasActiveFilters" @click="clearFilters" class="clear-btn">Clear Filters</button>
+      <button v-if="q" @click="q = ''" class="clear-btn">Clear Search</button>
     </div>
 
-    <!-- Quick Stats -->
-    <div v-if="!loading && documents.length > 0" class="quick-stats">
+    <div v-if="!loading && items.length > 0" class="quick-stats">
       <div class="stat-card">
         <div class="stat-icon">📚</div>
-        <div class="stat-info">
-          <div class="stat-number">{{ documents.length }}</div>
-          <div class="stat-label">Total Documents</div>
-        </div>
+        <div class="stat-info"><div class="stat-number">{{ items.length }}</div><div class="stat-label">Study Sets</div></div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon">🎯</div>
-        <div class="stat-info">
-          <div class="stat-number">{{ documentsWithQuizCount }}</div>
-          <div class="stat-label">With Quizzes</div>
-        </div>
+        <div class="stat-icon">❓</div>
+        <div class="stat-info"><div class="stat-number">{{ totalQuestions }}</div><div class="stat-label">Total Questions</div></div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon">📝</div>
-        <div class="stat-info">
-          <div class="stat-number">{{ totalQuizzes }}</div>
-          <div class="stat-label">Total Quizzes</div>
-        </div>
-      </div>
-      <div class="stat-card" :class="{ premium: user?.premium_user }">
-        <div class="stat-icon">{{ user?.premium_user ? '⭐' : '🔓' }}</div>
-        <div class="stat-info">
-          <div class="stat-number">{{ user?.premium_user ? 'Premium' : 'Free' }}</div>
-          <div class="stat-label">Access Level</div>
-        </div>
+        <div class="stat-icon">🧠</div>
+        <div class="stat-info"><div class="stat-number">{{ deepCount }}</div><div class="stat-label">Deep Sets</div></div>
       </div>
     </div>
 
-    <!-- Documents Grid -->
-    <div v-if="!loading && filteredDocuments.length > 0" class="documents-grid">
-      <div v-for="doc in paginatedDocuments" :key="doc.id" class="document-card">
+    <div v-if="!loading && shown.length > 0" class="documents-grid">
+      <div v-for="s in shown" :key="s.id" class="document-card">
         <div class="card-header">
-          <h3 class="doc-title">{{ doc.document_title }}</h3>
-          <div v-if="doc.Quiz && doc.Quiz.length > 0" class="quiz-badge">
-            🎯 {{ doc.Quiz.length }} {{ doc.Quiz.length === 1 ? 'Quiz' : 'Quizzes' }}
-          </div>
+          <h3 class="doc-title">{{ s.title }}</h3>
+          <div class="quiz-badge">🎯 {{ s.card_count }} {{ s.card_count === 1 ? 'question' : 'questions' }}</div>
         </div>
-
         <div class="card-body">
           <div class="doc-info">
-            <div class="info-item">
-              <span class="info-icon">📄</span>
-              <span class="info-text">PDF Available</span>
-            </div>
-            <div class="info-item">
-              <span class="info-icon">🔊</span>
-              <span class="info-text">Audio Summary</span>
-            </div>
+            <div class="info-item"><span class="info-icon">👤</span><span class="info-text">by {{ s.author }}</span></div>
+            <div v-if="s.is_premium_generation" class="info-item"><span class="info-icon">⭐</span><span class="info-text">Deep set (Premium to open)</span></div>
           </div>
-
-          <!-- Quizzes List -->
-          <div v-if="doc.Quiz && doc.Quiz.length > 0" class="quizzes-list">
-            <p class="quizzes-label">Available Quizzes:</p>
-            <div class="quiz-chips">
-              <div v-for="quiz in doc.Quiz.slice(0, 3)" :key="quiz.id" class="quiz-chip">
-                {{ quiz.name }}
-              </div>
-              <div v-if="doc.Quiz.length > 3" class="quiz-chip more">
-                +{{ doc.Quiz.length - 3 }} more
-              </div>
-            </div>
-          </div>
+          <p class="how-line">Read the questions and answers first, then test yourself.</p>
         </div>
-
         <div class="card-actions">
-          <button
-            @click="downloadPDF(doc.id)"
-            :disabled="downloadingPDF[doc.id]"
-            class="action-btn primary"
-          >
-            <span v-if="downloadingPDF[doc.id]">⏳ Downloading...</span>
-            <span v-else>📥 Download PDF</span>
-          </button>
-          <button
-            @click="downloadAudio(doc.id)"
-            :disabled="downloadingAudio[doc.id]"
-            class="action-btn secondary"
-          >
-            <span v-if="downloadingAudio[doc.id]">⏳ Downloading...</span>
-            <span v-else>🔊 Download Audio</span>
-          </button>
-          <button
-            v-if="doc.Quiz && doc.Quiz.length > 0"
-            @click="viewQuizzes(doc)"
-            class="action-btn quiz"
-          >
-            🎯 View Quizzes
-          </button>
+          <router-link :to="`/sets/${s.id}/study`" class="action-btn primary">📖 Study</router-link>
+          <router-link :to="`/sets/${s.id}`" class="action-btn secondary">👁 Preview</router-link>
         </div>
       </div>
     </div>
 
-    <!-- Pagination -->
-    <div v-if="!loading && filteredDocuments.length > itemsPerPage" class="pagination">
-      <button @click="currentPage--" :disabled="currentPage === 1" class="page-btn">
-        ← Previous
-      </button>
-      <div class="page-numbers">
-        <button
-          v-for="page in displayedPages"
-          :key="page"
-          @click="currentPage = page"
-          :class="['page-num', { active: currentPage === page }]"
-        >
-          {{ page }}
-        </button>
-      </div>
-      <button @click="currentPage++" :disabled="currentPage === totalPages" class="page-btn">
-        Next →
-      </button>
+    <div v-if="!loading && nextBefore" class="pagination">
+      <button class="page-btn" :disabled="loadingMore" @click="loadMore">{{ loadingMore ? 'Loading…' : 'Load more' }}</button>
     </div>
 
-    <!-- Empty State -->
-    <div v-if="!loading && documents.length === 0" class="empty-state">
+    <div v-if="!loading && !error && items.length === 0" class="empty-state">
       <div class="empty-icon">📚</div>
-      <h3>No Community Documents Yet</h3>
-      <p>Be the first to share a document with the community!</p>
+      <h3>No Community Sets Yet</h3>
+      <p>Be the first to share a study set with the community!</p>
       <router-link to="/upload" class="upload-cta-btn"> Upload Your First Document </router-link>
     </div>
 
-    <!-- No Results State -->
-    <div
-      v-if="!loading && documents.length > 0 && filteredDocuments.length === 0"
-      class="no-results"
-    >
+    <div v-if="!loading && items.length > 0 && shown.length === 0" class="no-results">
       <div class="no-results-icon">🔍</div>
-      <h3>No documents found</h3>
-      <p>Try adjusting your search or filter criteria</p>
-      <button class="clear-filters-btn" @click="clearFilters">Clear All Filters</button>
+      <h3>No sets found</h3>
+      <p>Try adjusting your search</p>
+      <button class="clear-filters-btn" @click="q = ''">Clear Search</button>
     </div>
 
-    <!-- Loading State -->
     <div v-if="loading" class="loading-state">
       <div class="spinner"></div>
-      <p>Loading community documents...</p>
-    </div>
-
-    <!-- Toast Notifications -->
-    <div v-if="toastMessage" class="toast" :class="toastType">
-      <span class="toast-icon">{{ toastType === 'success' ? '✅' : '⚠️' }}</span>
-      <span class="toast-message">{{ toastMessage }}</span>
-      <button class="toast-close" @click="toastMessage = ''">×</button>
-    </div>
-
-    <!-- Quizzes Modal -->
-    <div v-if="selectedDocument" class="modal-overlay" @click="closeQuizzesModal">
-      <div class="modal-content quizzes-modal" @click.stop>
-        <div class="modal-header">
-          <h3>📚 {{ selectedDocument.document_title }}</h3>
-          <button class="close-modal" @click="closeQuizzesModal">×</button>
-        </div>
-        <div class="modal-body">
-          <p class="quizzes-count">
-            {{ selectedDocument.Quiz.length }}
-            {{ selectedDocument.Quiz.length === 1 ? 'Quiz' : 'Quizzes' }}
-            Available
-          </p>
-          <div class="quizzes-grid">
-            <div
-              v-for="quiz in selectedDocument.Quiz"
-              :key="quiz.id"
-              class="quiz-item"
-              @click="viewQuiz(selectedDocument.id)"
-            >
-              <div class="quiz-icon">🎯</div>
-              <div class="quiz-details">
-                <h4>{{ quiz.name }}</h4>
-                <p>Click to start quiz</p>
-              </div>
-              <div class="quiz-arrow">→</div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <p>Loading community sets...</p>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
-import { API_BASE } from '@/config'
+import { api, errorMessage } from '@/api/http'
 
-const router = useRouter()
-const authStore = useAuthStore()
-
-const documents = ref([])
+const items = ref([])
+const nextBefore = ref(null)
 const loading = ref(true)
-const searchQuery = ref('')
+const loadingMore = ref(false)
+const error = ref('')
+const q = ref('')
 const sortBy = ref('newest')
-const quizFilter = ref('all')
-const toastMessage = ref('')
-const toastType = ref('info')
-const downloadingPDF = ref({})
-const downloadingAudio = ref({})
-const selectedDocument = ref(null)
-const currentPage = ref(1)
-const itemsPerPage = 12
 
-const user = computed(() => authStore.user)
+const totalQuestions = computed(() => items.value.reduce((n, s) => n + (s.card_count || 0), 0))
+const deepCount = computed(() => items.value.filter((s) => s.is_premium_generation).length)
 
-// Computed properties
-const documentsWithQuizCount = computed(() => {
-  return documents.value.filter((doc) => doc.Quiz && doc.Quiz.length > 0).length
+const shown = computed(() => {
+  const needle = q.value.trim().toLowerCase()
+  let list = needle
+    ? items.value.filter((s) => s.title.toLowerCase().includes(needle) || (s.author || '').toLowerCase().includes(needle))
+    : [...items.value]
+  if (sortBy.value === 'title_asc') list.sort((a, b) => a.title.localeCompare(b.title))
+  else if (sortBy.value === 'title_desc') list.sort((a, b) => b.title.localeCompare(a.title))
+  else if (sortBy.value === 'most_questions') list.sort((a, b) => b.card_count - a.card_count)
+  return list
 })
 
-const totalQuizzes = computed(() => {
-  return documents.value.reduce((sum, doc) => sum + (doc.Quiz?.length || 0), 0)
-})
-
-const hasActiveFilters = computed(() => {
-  return searchQuery.value !== '' || quizFilter.value !== 'all' || sortBy.value !== 'newest'
-})
-
-const sortedDocuments = computed(() => {
-  const docs = [...documents.value]
-
-  switch (sortBy.value) {
-    case 'newest':
-      return docs.reverse()
-    case 'oldest':
-      return docs
-    case 'title_asc':
-      return docs.sort((a, b) => a.document_title.localeCompare(b.document_title))
-    case 'title_desc':
-      return docs.sort((a, b) => b.document_title.localeCompare(a.document_title))
-    case 'most_quizzes':
-      return docs.sort((a, b) => (b.Quiz?.length || 0) - (a.Quiz?.length || 0))
-    default:
-      return docs
-  }
-})
-
-const filteredDocuments = computed(() => {
-  let filtered = sortedDocuments.value
-
-  // Apply search filter
-  if (searchQuery.value) {
-    const query = searchQuery.value.toLowerCase()
-    filtered = filtered.filter((doc) => doc.document_title.toLowerCase().includes(query))
-  }
-
-  // Apply quiz filter
-  if (quizFilter.value === 'with_quiz') {
-    filtered = filtered.filter((doc) => doc.Quiz && doc.Quiz.length > 0)
-  } else if (quizFilter.value === 'without_quiz') {
-    filtered = filtered.filter((doc) => !doc.Quiz || doc.Quiz.length === 0)
-  }
-
-  return filtered
-})
-
-const totalPages = computed(() => {
-  return Math.ceil(filteredDocuments.value.length / itemsPerPage)
-})
-
-const paginatedDocuments = computed(() => {
-  const start = (currentPage.value - 1) * itemsPerPage
-  const end = start + itemsPerPage
-  return filteredDocuments.value.slice(start, end)
-})
-
-const displayedPages = computed(() => {
-  const pages = []
-  const maxPages = 5
-  let startPage = Math.max(1, currentPage.value - Math.floor(maxPages / 2))
-  let endPage = Math.min(totalPages.value, startPage + maxPages - 1)
-
-  if (endPage - startPage < maxPages - 1) {
-    startPage = Math.max(1, endPage - maxPages + 1)
-  }
-
-  for (let i = startPage; i <= endPage; i++) {
-    pages.push(i)
-  }
-
-  return pages
-})
-
-// Debounced search
-let searchTimeout = null
-const debouncedSearch = () => {
-  clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
-    currentPage.value = 1
-  }, 300)
+const page = (before) => {
+  const qs = new URLSearchParams({ limit: '24' })
+  if (before) qs.set('before', before)
+  return api.get(`/community?${qs}`)
 }
 
-// Methods
-const fetchDocuments = async () => {
+onMounted(async () => {
   try {
-    loading.value = true
-    const response = await fetch(`${API_BASE}/socratic/get_all_documents/`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-
-    if (response.ok) {
-      const data = await response.json()
-      documents.value = data
-    } else if (response.status === 401) {
-      router.push('/login')
-    } else {
-      throw new Error('Failed to fetch documents')
-    }
-  } catch (err) {
-    console.error('Error fetching documents:', err)
-    showToast('Failed to load documents. Please try again.', 'error')
+    const d = await page(null)
+    items.value = d.items
+    nextBefore.value = d.next_before
+  } catch (e) {
+    error.value = errorMessage(e, 'Could not load community sets.')
   } finally {
     loading.value = false
   }
-}
-
-const clearFilters = () => {
-  searchQuery.value = ''
-  quizFilter.value = 'all'
-  sortBy.value = 'newest'
-  currentPage.value = 1
-}
-
-const downloadPDF = async (documentId) => {
-  try {
-    downloadingPDF.value[documentId] = true
-
-    const response = await fetch(`${API_BASE}/socratic/download_pdf/${documentId}/`, {
-      method: 'GET',
-      credentials: 'include',
-    })
-
-    if (response.ok) {
-      const blob = await response.blob()
-      const filename =
-        response.headers.get('Content-Disposition')?.split('filename=')[1]?.replace(/"/g, '') ||
-        `document_${documentId}.pdf`
-
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = filename
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      window.URL.revokeObjectURL(url)
-
-      showToast('PDF downloaded successfully!', 'success')
-    } else {
-      showToast('Failed to download PDF', 'error')
-    }
-  } catch (err) {
-    console.error('Error downloading PDF:', err)
-    showToast('Network error. Please try again.', 'error')
-  } finally {
-    downloadingPDF.value[documentId] = false
-  }
-}
-
-const downloadAudio = async (documentId) => {
-  try {
-    downloadingAudio.value[documentId] = true
-
-    const response = await fetch(`${API_BASE}/socratic/download_audio/${documentId}/`, {
-      method: 'GET',
-      credentials: 'include',
-    })
-
-    if (response.ok) {
-      const blob = await response.blob()
-      const filename =
-        response.headers.get('Content-Disposition')?.split('filename=')[1]?.replace(/"/g, '') ||
-        `audio_${documentId}.mp3`
-
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = filename
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      window.URL.revokeObjectURL(url)
-
-      showToast('Audio downloaded successfully!', 'success')
-    } else {
-      showToast('Failed to download audio', 'error')
-    }
-  } catch (err) {
-    console.error('Error downloading audio:', err)
-    showToast('Network error. Please try again.', 'error')
-  } finally {
-    downloadingAudio.value[documentId] = false
-  }
-}
-
-const viewQuizzes = (doc) => {
-  selectedDocument.value = doc
-}
-
-const closeQuizzesModal = () => {
-  selectedDocument.value = null
-}
-
-const viewQuiz = (documentID) => {
-  router.push(`/quiz/${documentID}`)
-}
-
-const showToast = (message, type = 'info') => {
-  toastMessage.value = message
-  toastType.value = type
-  setTimeout(() => {
-    toastMessage.value = ''
-  }, 4000)
-}
-
-onMounted(() => {
-  fetchDocuments()
 })
+
+const loadMore = async () => {
+  loadingMore.value = true
+  try {
+    const d = await page(nextBefore.value)
+    items.value = [...items.value, ...d.items]
+    nextBefore.value = d.next_before
+  } catch (e) {
+    error.value = errorMessage(e, 'Could not load more.')
+  } finally {
+    loadingMore.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -1226,4 +898,7 @@ onMounted(() => {
     flex-wrap: wrap;
   }
 }
+
+.how-line { color: #7b8794; font-size: 0.85rem; margin: 10px 0 0; }
+a.action-btn { text-decoration: none; text-align: center; display: inline-block; }
 </style>

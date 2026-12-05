@@ -38,56 +38,29 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { API_BASE } from '@/config'
+import { useRoute } from 'vue-router'
+import { api, errorMessage } from '@/api/http'
 
 const route = useRoute()
-const router = useRouter()
 const loading = ref(true)
 const success = ref(false)
 const error = ref('')
 
 onMounted(async () => {
-  const key = route.params.key
+  // The e-mailed link is /verify-email?token=...
+  const token = route.query.token
 
-  if (!key) {
+  if (!token || typeof token !== 'string') {
     error.value = 'Invalid verification link. Please check the link and try again.'
     loading.value = false
     return
   }
 
   try {
-    console.log('Verifying email with key:', key)
-
-    const response = await fetch(`${API_BASE}/registration/verify-email/`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        key: key,
-      }),
-    })
-
-    console.log('Verification response status:', response.status)
-
-    if (response.ok) {
-      success.value = true
-    } else {
-      const data = await response.json()
-      console.log('Verification error data:', data)
-
-      if (data.detail) {
-        error.value = data.detail
-      } else if (data.key) {
-        error.value = `Key error: ${data.key.join(' ')}`
-      } else {
-        error.value = 'Verification failed. The link may be invalid or expired.'
-      }
-    }
+    await api.post('/auth/verify-email', { token })
+    success.value = true
   } catch (err) {
-    console.error('Verification network error:', err)
-    error.value = 'Network error. Please check your connection and try again.'
+    error.value = errorMessage(err, 'Verification failed. The link may be invalid or expired.')
   } finally {
     loading.value = false
   }

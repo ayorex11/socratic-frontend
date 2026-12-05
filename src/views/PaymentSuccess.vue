@@ -2,52 +2,96 @@
   <div class="payment-success">
     <div class="container">
       <div class="success-card">
-        <div class="success-icon">🎉</div>
-        <h1>Payment Successful!</h1>
-        <p class="success-message">
-          Thank you for upgrading to Premium! Your account has been upgraded and you now have access to all premium features.
-        </p>
+        <template v-if="state === 'verifying'">
+          <div class="success-icon">⏳</div>
+          <h1 class="neutral">Confirming your payment…</h1>
+          <p class="success-message">This usually takes a few seconds. Please don't close this page.</p>
+        </template>
 
-        <div class="premium-features">
-          <h3>You now have access to:</h3>
-          <ul>
-            <li><span class="check">✓</span> Unlimited generations at a time</li>
-            <li><span class="check">✓</span> 20+ questions per summary & quiz</li>
-            <li><span class="check">✓</span> No need to delete old generations</li>
-            <li><span class="check">✓</span> Priority support</li>
-            <li><span class="check">✓</span> Export capabilities</li>
-          </ul>
-        </div>
+        <template v-else-if="state === 'success'">
+          <div class="success-icon">🎉</div>
+          <h1>Payment Successful!</h1>
+          <p class="success-message">
+            Thank you! Your account has been updated and the new features are available now.
+          </p>
+          <div class="action-buttons">
+            <router-link to="/dashboard" class="btn primary">Go to Dashboard</router-link>
+            <router-link to="/upload" class="btn secondary">Start Generating</router-link>
+          </div>
+        </template>
 
-        <div class="action-buttons">
-          <router-link to="/dashboard" class="btn primary">
-            Go to Dashboard
-          </router-link>
-          <router-link to="/upload" class="btn secondary">
-            Start Generating
-          </router-link>
-        </div>
+        <template v-else-if="state === 'pending'">
+          <div class="success-icon">🕒</div>
+          <h1 class="neutral">Still waiting for confirmation</h1>
+          <p class="success-message">
+            Your bank hasn't confirmed this payment yet. If you were charged, your plan will activate
+            automatically once it is confirmed. You can check again in a minute.
+          </p>
+          <div class="action-buttons">
+            <button class="btn primary" @click="verify">Check again</button>
+            <router-link to="/dashboard" class="btn secondary">Go to Dashboard</router-link>
+          </div>
+        </template>
 
+        <template v-else>
+          <div class="success-icon">⚠️</div>
+          <h1 class="bad">{{ failureTitle }}</h1>
+          <p class="success-message">{{ failureText }}</p>
+          <div class="action-buttons">
+            <router-link to="/pricing" class="btn primary">Back to Pricing</router-link>
+          </div>
+        </template>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { onMounted } from 'vue';
-import { useRoute } from 'vue-router';
+import { onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { api, errorMessage } from '@/api/http'
+import { useAuthStore } from '@/stores/auth'
 
-const route = useRoute();
+const route = useRoute()
+const auth = useAuthStore()
 
-onMounted(() => {
-  // Check for query parameters
-  const reference = route.query.reference;
-  const plan = route.query.plan;
+// verifying | success | pending | failed
+const state = ref('verifying')
+const failureTitle = ref('Payment not completed')
+const failureText = ref('')
 
-  if (reference) {
-    console.log('Payment reference:', reference);
+// Never trust the redirect alone: the server asks Bachs and only then upgrades the account.
+const verify = async () => {
+  const reference = route.query.reference || route.query.checkout_id || route.query.trxref
+  if (typeof reference !== 'string' || !reference) {
+    state.value = 'failed'
+    failureText.value = 'No payment reference was found. If you were charged, contact support.'
+    return
   }
-});
+  state.value = 'verifying'
+  try {
+    const { status, outcome } = await api.get(`/payments/verify/${encodeURIComponent(reference)}`)
+    if (status === 'succeeded') {
+      await auth.refreshUser()
+      state.value = 'success'
+    } else if (status === 'rejected' || outcome === 'rejected') {
+      state.value = 'failed'
+      failureTitle.value = 'We could not apply this payment'
+      failureText.value =
+        'The payment did not match your selected plan (for example, a student plan needs an academic email). Contact support and we will refund you.'
+    } else if (status === 'failed') {
+      state.value = 'failed'
+      failureText.value = 'The payment was not successful and you have not been charged.'
+    } else {
+      state.value = 'pending'
+    }
+  } catch (e) {
+    state.value = 'failed'
+    failureText.value = errorMessage(e, 'We could not confirm your payment. If you were charged, contact support.')
+  }
+}
+
+onMounted(verify)
 </script>
 
 <style scoped>
@@ -331,4 +375,10 @@ h1 {
     padding-top: max(24px, env(safe-area-inset-top));
   }
 }
+</style>
+
+<style scoped>
+h1.neutral { color: #2c3e50; }
+h1.bad { color: #c0392b; }
+button.btn { border: none; cursor: pointer; }
 </style>

@@ -1,269 +1,168 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { API_BASE } from '@/config'
+import { api, ApiError, errorMessage, onSessionExpired } from '@/api/http'
+import { normalizeUser } from '@/api/adapters'
+
+// Only a boolean hint lives in the browser ("this browser has had a session"), so anonymous
+// first-time visitors do not trigger a pointless /auth/me + refresh round trip. No user data and
+// no tokens are stored client-side: the session itself is in HttpOnly cookies JS cannot read.
+const HINT_KEY = 'sx_session_hint'
+const setHint = (on) => {
+  try {
+    on ? localStorage.setItem(HINT_KEY, '1') : localStorage.removeItem(HINT_KEY)
+  } catch {
+    /* storage unavailable (private mode): the hint is optional */
+  }
+}
+const hasHint = () => {
+  try {
+    return localStorage.getItem(HINT_KEY) === '1'
+  } catch {
+    return true
+  }
+}
+
+const fpHeaders = (fingerprint) => (fingerprint ? { 'X-Device-Fingerprint': fingerprint } : {})
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref(null)
   const isAuthenticated = ref(false)
   const authReady = ref(false)
+  const loading = ref(false)
+
+  const setUser = (u) => {
+    user.value = normalizeUser(u)
+    isAuthenticated.value = !!u
+    setHint(!!u)
+  }
+  const clearLocal = () => {
+    user.value = null
+    isAuthenticated.value = false
+    setHint(false)
+  }
+
+  // If the API says the session is dead (refresh failed), drop local state; route guards do the rest.
+  onSessionExpired(() => {
+    if (isAuthenticated.value) {
+      clearLocal()
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+        window.location.assign('/login?session_expired=1')
+      }
+    }
+  })
+
+  const fail = (e, fallback) => ({
+    success: false,
+    error: errorMessage(e, fallback),
+    code: e instanceof ApiError ? e.code : 'error',
+    status: e instanceof ApiError ? e.status : 0,
+  })
 
   const login = async (credentials, fingerprint = null) => {
+    loading.value = true
     try {
-      const headers = {
-        'Content-Type': 'application/json',
-      }
-
-      if (fingerprint) {
-        headers['X-Device-Fingerprint'] = fingerprint
-      }
-
-      const response = await fetch(`${API_BASE}/auth/login/`, {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        body: JSON.stringify(credentials),
-      })
-
-      const data = await response.json()
-
-      if (response.ok) {
-        // Tokens are now stored as HttpOnly cookies by the backend.
-        // We only store non-sensitive user info in localStorage.
-        localStorage.setItem('user', JSON.stringify(data.user))
-
-        user.value = data.user
-        isAuthenticated.value = true
-
-        return { success: true }
-      } else {
-        return { success: false, error: data.detail || data }
-      }
-    } catch {
-      return { success: false, error: 'Network error' }
+      // The API accepts an e-mail address or a username in `identifier`.
+      const identifier = credentials.identifier ?? credentials.email ?? credentials.username
+      const data = await api.post('/auth/login', { identifier, password: credentials.password }, { headers: fpHeaders(fingerprint) })
+      setUser(data.user)
+      return { success: true }
+    } catch (e) {
+      return fail(e, 'Login failed')
+    } finally {
+      loading.value = false
     }
   }
 
   const register = async (userData) => {
+    loading.value = true
     try {
-      // Extract fingerprint to headers
-      const { fingerprint, ...rest } = userData
-      const headers = {
-        'Content-Type': 'application/json',
+      const { fingerprint, password1, password2: _ignored, ...rest } = userData
+      const body = {
+        email: rest.email,
+        username: rest.username,
+        first_name: rest.first_name || '',
+        last_name: rest.last_name || '',
+        password: rest.password ?? password1,
       }
-
-      if (fingerprint) {
-        headers['X-Device-Fingerprint'] = fingerprint
-      }
-
-      // Ensure password fields match backend expectations (password1/password2)
-      const payload = { ...rest }
-      if (payload.password && !payload.password1) {
-        payload.password1 = payload.password
-        payload.password2 = payload.password
-        delete payload.password
-      }
-
-      const response = await fetch(`${API_BASE}/registration/`, {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        body: JSON.stringify(payload),
-      })
-
-      const data = await response.json()
-
-      if (response.ok) {
-        if (data.user) {
-          localStorage.setItem('user', JSON.stringify(data.user))
-          user.value = data.user
-          isAuthenticated.value = true
-        }
-        return { success: true }
-      } else {
-        // Handle field-specific errors
-        const errorMessage = data.username
-          ? data.username[0]
-          : data.email
-            ? data.email[0]
-            : data.password1
-              ? data.password1[0]
-              : data.non_field_errors
-                ? data.non_field_errors[0]
-                : data.detail || 'Registration failed'
-        return { success: false, error: errorMessage }
-      }
-    } catch {
-      return { success: false, error: 'Network error' }
+      // 202: never reveals whether the address already exists. The user must verify by e-mail
+      // before they can sign in, so there is no session to set here.
+      const data = await api.post('/auth/register', body, { headers: fpHeaders(fingerprint) })
+      return { success: true, message: data?.message }
+    } catch (e) {
+      return fail(e, 'Registration failed')
+    } finally {
+      loading.value = false
     }
   }
 
   const logout = async () => {
-    // Also clear the cookie on the backend via the dj-rest-auth logout endpoint
     try {
-      await fetch(`${API_BASE}/auth/logout/`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      })
+      await api.post('/auth/logout')
     } catch (e) {
-      // If logout request fails, still clear local state
-      console.warn('Backend logout request failed:', e)
+      console.warn('Logout request failed; clearing local state anyway')
     }
-    localStorage.removeItem('user')
-    user.value = null
-    isAuthenticated.value = false
+    clearLocal()
   }
 
   const logoutAllDevices = async () => {
     try {
-      const response = await fetch(`${API_BASE}/Account/logout-all-devices/`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      })
-
-      const data = await response.json()
-
-      if (response.ok) {
-        localStorage.removeItem('user')
-        user.value = null
-        isAuthenticated.value = false
-        return { success: true, message: data.message }
-      } else {
-        return { success: false, error: data.error || 'Failed to logout all devices' }
-      }
-    } catch {
-      return { success: false, error: 'Network error' }
-    }
-  }
-
-  const refreshToken = async () => {
-    try {
-      const response = await fetch(`${API_BASE}/auth/token/refresh/`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        // No body needed — refresh token comes from the HttpOnly cookie
-      })
-
-      if (!response.ok) {
-        throw new Error('Token refresh failed')
-      }
-
-      // Cookie is updated automatically by the backend response
-      return true
-    } catch (error) {
-      await logout()
-      throw error
+      const data = await api.post('/auth/logout-all')
+      clearLocal()
+      return { success: true, message: data?.message }
+    } catch (e) {
+      return fail(e, 'Failed to log out of all devices')
     }
   }
 
   const checkAuth = async () => {
-    // Check if we have user data and verify the cookie is still valid
-    // by calling the dj-rest-auth user endpoint
     try {
-      const response = await fetch(`${API_BASE}/auth/user/`, {
-        method: 'GET',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      })
-
-      if (response.ok) {
-        const data = await response.json()
-        user.value = data
-        isAuthenticated.value = true
-        localStorage.setItem('user', JSON.stringify(data))
-        return true
-      } else {
-        // Cookie expired or invalid
-        localStorage.removeItem('user')
-        user.value = null
-        isAuthenticated.value = false
-        return false
-      }
-    } catch {
+      setUser(await api.get('/auth/me'))
+      return true
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) clearLocal()
       return false
     }
   }
 
-  const initializeAuth = async () => {
-    const storedUser = localStorage.getItem('user')
-
-    if (storedUser) {
-      // Do NOT set isAuthenticated optimistically — wait for server verification.
-      // This prevents the dashboard from flashing before redirect on expired sessions.
-      const valid = await checkAuth()
-      if (!valid) {
-        // Try refreshing the token
-        try {
-          await refreshToken()
-          await checkAuth()
-        } catch {
-          // Token refresh failed — user must login again
-          user.value = null
-          isAuthenticated.value = false
-        }
-      }
+  let initPromise = null
+  const initializeAuth = () => {
+    // Single-flight: main.js and the router guard may both ask. api.get transparently attempts
+    // one refresh on a 401, so an expired access token is invisible here.
+    if (!initPromise) {
+      initPromise = (async () => {
+        if (hasHint()) await checkAuth()
+        authReady.value = true
+      })()
     }
-
-    // Signal that auth state is now resolved — safe to render and navigate
-    authReady.value = true
+    return initPromise
   }
 
-  // Updated Google Auth to use credential instead of access_token
   const googleAuth = async (credential, fingerprint = null) => {
+    loading.value = true
     try {
-      const headers = {
-        'Content-Type': 'application/json',
-      }
-
-      if (fingerprint) {
-        headers['X-Device-Fingerprint'] = fingerprint
-      }
-
-      const response = await fetch(`${API_BASE}/Account/google/`, {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        body: JSON.stringify({
-          credential: credential,
-        }),
-      })
-
-      const data = await response.json()
-
-      if (response.ok) {
-        localStorage.setItem('user', JSON.stringify(data.user))
-
-        user.value = data.user
-        isAuthenticated.value = true
-
-        return { success: true, isNewUser: data.is_new_user }
-      } else {
-        return { success: false, error: data }
-      }
-    } catch (error) {
-      console.error('Google auth error:', error)
-      return { success: false, error: { error: 'Network error during Google authentication' } }
+      const data = await api.post('/auth/google', { credential }, { headers: fpHeaders(fingerprint) })
+      setUser(data.user)
+      return { success: true, isNewUser: !!data.is_new_user }
+    } catch (e) {
+      return fail(e, 'Google sign-in failed')
+    } finally {
+      loading.value = false
     }
   }
+
+  const refreshUser = checkAuth
 
   return {
     user,
     isAuthenticated,
     authReady,
+    loading,
     login,
     logout,
     logoutAllDevices,
     initializeAuth,
-    refreshToken,
     checkAuth,
+    refreshUser,
     googleAuth,
     register,
   }

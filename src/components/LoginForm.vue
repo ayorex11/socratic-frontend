@@ -127,11 +127,9 @@ const handleGoogleCallback = async (response) => {
     const result = await authStore.googleAuth(response.credential, fingerprint.value)
 
     if (result.success) {
-      console.log('Google login successful!')
-      router.push({ name: 'home' })
+      router.push({ name: 'Dashboard' })
     } else {
-      error.value =
-        result.error?.detail || result.error?.error || 'Google login failed. Please try again.'
+      error.value = result.error || 'Google login failed. Please try again.'
     }
   } catch (err) {
     console.error('Google login error:', err)
@@ -166,31 +164,21 @@ const handleSubmit = async () => {
   loading.value = true
   error.value = ''
 
-  const result = await authStore.login(form.value, fingerprint.value)
+  const result = await authStore.login(
+    { identifier: form.value.username, password: form.value.password },
+    fingerprint.value,
+  )
 
   if (result.success) {
-    console.log('Login successful!', authStore.user)
+    router.push(typeof route.query.next === 'string' && route.query.next.startsWith('/') ? route.query.next : '/dashboard')
+  } else if (result.status === 403) {
+    // The API answers 403 for "verify your e-mail first".
+    error.value =
+      'Please verify your email address before logging in. Check your inbox for the verification link.'
+  } else if (result.status === 401) {
+    error.value = 'Invalid username/email or password. Please try again.'
   } else {
-    if (
-      result.error?.detail?.toLowerCase().includes('verified') ||
-      result.error?.non_field_errors?.some((msg) => msg.toLowerCase().includes('verified')) ||
-      result.error?.detail?.toLowerCase().includes('confirm') ||
-      result.error?.non_field_errors?.some((msg) => msg.toLowerCase().includes('confirm'))
-    ) {
-      error.value =
-        'Please verify your email address before logging in. Check your email for the verification link.'
-    } else if (
-      result.error?.detail?.toLowerCase().includes('invalid') ||
-      result.error?.non_field_errors?.some((msg) => msg.toLowerCase().includes('invalid'))
-    ) {
-      error.value = 'Invalid username or password. Please try again.'
-    } else if (result.error?.detail) {
-      error.value = result.error.detail
-    } else if (result.error?.non_field_errors) {
-      error.value = result.error.non_field_errors.join(' ')
-    } else {
-      error.value = 'Login failed. Please check your credentials and try again.'
-    }
+    error.value = result.error || 'Login failed. Please try again.'
   }
 
   loading.value = false

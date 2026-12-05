@@ -40,9 +40,9 @@
               </div>
             </div>
 
-            <div class="info-group" v-if="userData.subscription_end_date">
+            <div class="info-group" v-if="userData.premium_expiry">
               <label>Subscription End Date</label>
-              <div class="info-value">{{ formatDate(userData.subscription_end_date) }}</div>
+              <div class="info-value">{{ formatDate(userData.premium_expiry) }}</div>
             </div>
           </div>
         </div>
@@ -77,7 +77,7 @@
                   <span
                     :class="['transaction-status', transaction.completed ? 'completed' : 'pending']"
                   >
-                    {{ transaction.completed ? 'Completed' : 'Pending' }}
+                    {{ transaction.completed ? 'Completed' : ['failed', 'rejected'].includes(transaction.status) ? 'Failed' : 'Pending' }}
                   </span>
                 </div>
 
@@ -120,6 +120,21 @@
         <div class="profile-card">
           <h2>Change Password</h2>
           <form @submit.prevent="handlePasswordChange" class="password-form">
+            <div class="input-group">
+              <label for="current_password">Current Password</label>
+              <div class="password-input-container">
+                <input
+                  id="current_password"
+                  v-model="passwordForm.current_password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Enter current password"
+                  required
+                  class="password-input"
+                />
+              </div>
+            </div>
+
             <div class="input-group">
               <label for="new_password1">New Password</label>
               <div class="password-input-container">
@@ -210,7 +225,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { API_BASE } from '@/config'
+import { api, errorMessage } from '@/api/http'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -219,6 +234,7 @@ const loading = ref(true)
 
 // Password change state
 const passwordForm = ref({
+  current_password: '',
   new_password1: '',
   new_password2: '',
 })
@@ -240,29 +256,9 @@ const loadingTransactions = ref(false)
 const transactionError = ref('')
 
 const fetchUserData = async () => {
-  try {
-    const response = await fetch(`${API_BASE}/auth/user/`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-
-    if (response.ok) {
-      userData.value = await response.json()
-    } else {
-      console.error('Failed to fetch user data')
-      // Fallback to stored user data
-      userData.value = authStore.user || {}
-    }
-  } catch (error) {
-    console.error('Error fetching user data:', error)
-    // Fallback to stored user data
-    userData.value = authStore.user || {}
-  } finally {
-    loading.value = false
-  }
+  await authStore.refreshUser() // server is the source of truth for plan / credits
+  userData.value = authStore.user || {}
+  loading.value = false
 }
 
 const handlePasswordChange = async () => {
@@ -284,45 +280,19 @@ const handlePasswordChange = async () => {
   }
 
   try {
-    const response = await fetch(`${API_BASE}/auth/password/change/`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        new_password1: passwordForm.value.new_password1,
-        new_password2: passwordForm.value.new_password2,
-      }),
+    await api.post('/auth/password/change', {
+      current_password: passwordForm.value.current_password,
+      new_password: passwordForm.value.new_password1,
     })
-
-    const data = await response.json()
-
-    if (response.ok) {
-      passwordSuccess.value = data.detail || 'Password changed successfully!'
-      passwordForm.value.new_password1 = ''
-      passwordForm.value.new_password2 = ''
-
-      // Logout user after 2 seconds so they can verify legitimacy
-      setTimeout(async () => {
-        await authStore.logout()
-        router.push('/login')
-      }, 2000)
-    } else {
-      // Handle password validation errors from Django
-      if (data.new_password2) {
-        passwordError.value = data.new_password2.join(' ')
-      } else if (data.new_password1) {
-        passwordError.value = data.new_password1.join(' ')
-      } else if (data.detail) {
-        passwordError.value = data.detail
-      } else {
-        passwordError.value = 'Failed to change password. Please try again.'
-      }
-    }
+    passwordSuccess.value = 'Password changed. You have been signed out everywhere; please log in again.'
+    passwordForm.value = { current_password: '', new_password1: '', new_password2: '' }
+    // The API invalidates every session on a password change.
+    setTimeout(async () => {
+      await authStore.logout()
+      router.push('/login')
+    }, 2000)
   } catch (error) {
-    console.error('Error changing password:', error)
-    passwordError.value = 'Network error. Please try again.'
+    passwordError.value = errorMessage(error, 'Failed to change password. Please try again.')
   } finally {
     changingPassword.value = false
   }
@@ -345,28 +315,23 @@ const toggleTransactions = async () => {
   }
 }
 
+const PRODUCT_LABELS = { student: 'Student plan', premium: 'Premium plan', credit: 'Premium credit' }
+
 const fetchTransactions = async () => {
   loadingTransactions.value = true
   transactionError.value = ''
-
   try {
-    const response = await fetch(`${API_BASE}/payment/transaction_history/`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-
-    if (response.ok) {
-      const data = await response.json()
-      transactions.value = data.transactions || []
-    } else {
-      transactionError.value = 'Failed to load transactions. Please try again.'
-    }
+    const data = await api.get('/payments/history')
+    transactions.value = data.map((t) => ({
+      reference: t.reference,
+      type_of_transaction: PRODUCT_LABELS[t.product] || t.product,
+      amount_paid: t.amount_kobo / 100, // the API deals in kobo
+      completed: t.status === 'succeeded',
+      status: t.status,
+      date_created: t.created_at,
+    }))
   } catch (error) {
-    console.error('Error fetching transactions:', error)
-    transactionError.value = 'Network error. Please check your connection and try again.'
+    transactionError.value = errorMessage(error, 'Failed to load transactions. Please try again.')
   } finally {
     loadingTransactions.value = false
   }

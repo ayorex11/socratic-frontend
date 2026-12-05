@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 
 const routes = [
@@ -38,22 +37,17 @@ const routes = [
     component: () => import('@/views/PricingView.vue'),
   },
   {
-    path: '/password-reset',
+    path: '/forgot-password',
     name: 'PasswordResetRequest',
     component: () => import('@/components/PasswordResetRequest.vue'),
     meta: { requiresGuest: true },
   },
+  { path: '/password-reset', redirect: '/forgot-password' },
   {
-    path: '/reset-password/confirm/:uid/:token',
-    name: 'PasswordResetConfirmNew',
-    component: () => import('@/components/PasswordResetConfirm.vue'),
-    meta: { requiresGuest: true },
-  },
-  {
-    path: '/password-reset/confirm/:uid/:token',
+    // Link in the reset e-mail: /reset-password?token=...
+    path: '/reset-password',
     name: 'PasswordResetConfirm',
     component: () => import('@/components/PasswordResetConfirm.vue'),
-    meta: { requiresGuest: true },
   },
   {
     path: '/verify-email-prompt',
@@ -62,40 +56,45 @@ const routes = [
     meta: { requiresGuest: true },
   },
   {
-    path: '/registration/account-confirm-email/:key',
+    // Link in the verification e-mail: /verify-email?token=...
+    path: '/verify-email',
     name: 'EmailVerification',
     component: () => import('@/components/EmailVerification.vue'),
-    meta: { requiresGuest: true },
   },
-  {
-    path: '/resend-verification',
-    name: 'ResendVerification',
-    component: () => import('@/components/EmailVerificationPrompt.vue'),
-    meta: { requiresGuest: true },
-  },
+  { path: '/resend-verification', redirect: '/verify-email-prompt' },
   {
     path: '/upload',
     name: 'FileUpload',
     component: () => import('@/components/FileUpload.vue'),
     meta: { requiresAuth: true },
   },
+  { path: '/documents', redirect: '/dashboard' },
   {
-    path: '/documents',
-    name: 'Documents',
-    component: () => import('@/views/Documents.vue'),
+    path: '/sets/:id',
+    name: 'Set',
+    component: () => import('@/views/SetView.vue'),
     meta: { requiresAuth: true },
   },
   {
-    path: '/quiz/:id',
-    name: 'Quiz',
-    component: () => import('@/views/Quiz.vue'),
-  },
-  {
-    path: '/flashcards/:id',
-    name: 'Flashcards',
-    component: () => import('@/views/FlashcardsView.vue'),
+    path: '/sets/:id/study',
+    name: 'Study',
+    component: () => import('@/views/StudyView.vue'),
     meta: { requiresAuth: true },
   },
+  {
+    path: '/sets/:id/test',
+    name: 'Test',
+    component: () => import('@/views/TestView.vue'),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/sets/:id/voice',
+    name: 'Voice',
+    component: () => import('@/views/VoiceView.vue'),
+    meta: { requiresAuth: true },
+  },
+  { path: '/quiz/:id', redirect: (to) => `/sets/${to.params.id}/test` },
+  { path: '/flashcards/:id', redirect: (to) => `/sets/${to.params.id}/study` },
   {
     path: '/payment/success',
     name: 'PaymentSuccess',
@@ -108,6 +107,7 @@ const routes = [
     component: () => import('@/views/BrowseDocumentsView.vue'),
     meta: { requiresAuth: true },
   },
+  { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 
 const router = createRouter({
@@ -115,14 +115,18 @@ const router = createRouter({
   routes,
 })
 
-// Redirect any route attempt to the hiatus (home) page
-router.beforeEach((to, from, next) => {
-  if (to.path !== '/') {
-    next('/')
-  } else {
-    next()
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  // Wait for the first /auth/me so a page refresh does not bounce a logged-in user to /login.
+  if (!auth.authReady) await auth.initializeAuth()
+
+  if (to.meta.requiresAuth && !auth.isAuthenticated) {
+    return { path: '/login', query: { next: to.fullPath } }
   }
+  if (to.meta.requiresGuest && auth.isAuthenticated) {
+    return { path: '/dashboard' }
+  }
+  return true
 })
 
 export default router
-

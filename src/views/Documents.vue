@@ -187,18 +187,14 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import ProcessingCard from '../components/ProcessingCard.vue'
 import PdfViewerModal from '../components/PdfViewerModal.vue'
 import AudioPlayerModal from '../components/AudioPlayerModal.vue'
-import { useProcessingSSE } from '../composables/useProcessingSSE'
-import { API_BASE } from '@/config'
+import { useDocuments } from '../composables/useDocuments'
 
 const router = useRouter()
-const documents = ref([])
-const loading = ref(true)
-const error = ref('')
 const toastMessage = ref('')
 const toastType = ref('info')
 const downloadingPDF = ref({})
@@ -216,12 +212,9 @@ const isAudioModalOpen = ref(false)
 const currentAudioUrl = ref('')
 const currentDocumentTitle = ref('')
 
-// SSE composable
-const {
-  isConnected: sseConnected,
-  connectToAllDocuments,
-  disconnect: disconnectSSE,
-} = useProcessingSSE()
+const { documents, loading, processingCount, sseConnected, fetchDocuments, getViewUrls, download, remove } =
+  useDocuments({ toast: (m, t) => showToast(m, t) })
+const processingDocumentsCount = processingCount
 
 // Tabs for filtering
 const tabs = [
@@ -247,11 +240,6 @@ const avgProcessingTime = computed(() => {
   if (completedDocs.length === 0) return 0
   const total = completedDocs.reduce((sum, doc) => sum + doc.processing_time, 0)
   return Math.round(total / completedDocs.length)
-})
-
-const processingDocumentsCount = computed(() => {
-  return documents.value.filter((doc) => doc.status === 'PROCESSING' || doc.status === 'PENDING')
-    .length
 })
 
 const sortedDocuments = computed(() => {
@@ -311,159 +299,6 @@ const filteredDocuments = computed(() => {
   return filtered
 })
 
-// Watch for processing count changes
-watch(processingDocumentsCount, (newCount, oldCount) => {
-  if (newCount > 0 && !sseConnected.value) {
-    setupSSE()
-  } else if (newCount === 0 && oldCount > 0 && sseConnected.value) {
-    disconnectSSE()
-  }
-})
-
-// Methods
-const fetchDocuments = async () => {
-  try {
-    loading.value = true
-    const response = await fetch(`${API_BASE}/socratic/list_processing_results/`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-
-    if (response.ok) {
-      const data = await response.json()
-      documents.value = data
-
-      // Connect to SSE if there are processing documents
-      if (processingDocumentsCount.value > 0) {
-        setupSSE()
-      }
-    } else if (response.status === 401) {
-      router.push('/login')
-    } else {
-      throw new Error('Failed to fetch documents')
-    }
-  } catch (err) {
-    console.error('Error fetching documents:', err)
-    error.value = 'Failed to load documents. Please try again.'
-    showToast('Failed to load documents', 'error')
-  } finally {
-    loading.value = false
-  }
-}
-
-// Setup SSE connection
-// Setup SSE connection
-const isConnecting = ref(false)
-
-const setupSSE = () => {
-  if (sseConnected.value || isConnecting.value) return
-
-  isConnecting.value = true
-  console.log('Initiating SSE connection...')
-
-  connectToAllDocuments(
-    (data) => {
-      // console.log('SSE UPDATE RECEIVED:', data) // Reduced noise
-
-      if (data.updates && Array.isArray(data.updates)) {
-        // Create NEW array - 100% triggers Vue reactivity
-        documents.value = documents.value.map((doc) => {
-          const update = data.updates.find((u) => u.id === doc.id)
-          if (update) {
-            console.log('UPDATING DOC:', doc.id, update.status)
-
-            const wasProcessing = doc.status !== 'COMPLETED'
-            if (update.status === 'COMPLETED' && wasProcessing) {
-              showToast(`"${update.document_title}" completed!`, 'success')
-            }
-            return { ...doc, ...update }
-          }
-          return doc
-        })
-      }
-    },
-    () => {
-      showToast('All documents processed!', 'success')
-      disconnectSSE()
-      // Ideally we fetch one last time to be sure
-      fetchDocuments() // Optional, but SSE should have latest data
-    },
-    (err) => {
-      if (err?.error) {
-        console.warn('SSE Error:', err)
-        // Don't show toast for every connection retry
-        // showToast('Connection issue', 'error')
-      }
-    },
-  )
-
-  // Reset connecting flag after a short delay to allow connection to establish
-  // or fail.
-  setTimeout(() => {
-    isConnecting.value = false
-  }, 1000)
-}
-
-// Fallback polling
-let pollingInterval = null
-// eslint-disable-next-line no-unused-vars
-const startPolling = () => {
-  stopPolling()
-  pollingInterval = setInterval(async () => {
-    if (processingDocumentsCount.value === 0) {
-      stopPolling()
-      return
-    }
-
-    try {
-      const response = await fetch(`${API_BASE}/socratic/list_processing_results/`, {
-        method: 'GET',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      })
-
-      if (response.ok) {
-        const data = await response.json()
-
-        const completedIds = new Set()
-        data.forEach((newDoc) => {
-          const oldDoc = documents.value.find((d) => d.id === newDoc.id)
-          if (oldDoc && oldDoc.status !== 'COMPLETED' && newDoc.status === 'COMPLETED') {
-            completedIds.add(newDoc.id)
-          }
-        })
-
-        documents.value = data
-
-        completedIds.forEach((docId) => {
-          const doc = documents.value.find((d) => d.id === docId)
-          if (doc) {
-            showToast(`"${doc.document_title}" processing completed!`, 'success')
-          }
-        })
-
-        if (processingDocumentsCount.value === 0) {
-          stopPolling()
-        }
-      }
-    } catch (err) {
-      console.error('Polling error:', err)
-    }
-  }, 5000)
-}
-
-const stopPolling = () => {
-  if (pollingInterval) {
-    clearInterval(pollingInterval)
-    pollingInterval = null
-  }
-}
-
 const getTabCount = (tabValue) => {
   switch (tabValue) {
     case 'all':
@@ -502,25 +337,29 @@ const viewFlashcards = (documentId) => {
   router.push(`/flashcards/${documentId}`)
 }
 
-const viewPDF = (documentId) => {
+const viewPDF = async (documentId) => {
   const doc = documents.value.find((d) => d.id === documentId)
-  if (doc?.pdf_view_url) {
-    currentPdfUrl.value = doc.pdf_view_url
-    currentDocumentTitle.value = doc.document_title || 'Document'
+  try {
+    const { pdf } = await getViewUrls(documentId)
+    if (!pdf) throw new Error('missing')
+    currentPdfUrl.value = pdf
+    currentDocumentTitle.value = doc?.document_title || 'Document'
     isPdfModalOpen.value = true
-  } else {
-    showToast('PDF view URL not available. Please try again later.', 'error')
+  } catch {
+    showToast('PDF is not available yet. Please try again later.', 'error')
   }
 }
 
-const viewAudio = (documentId) => {
+const viewAudio = async (documentId) => {
   const doc = documents.value.find((d) => d.id === documentId)
-  if (doc?.audio_view_url) {
-    currentAudioUrl.value = doc.audio_view_url
-    currentDocumentTitle.value = doc.document_title || 'Audio Recording'
+  try {
+    const { audio } = await getViewUrls(documentId)
+    if (!audio) throw new Error('missing')
+    currentAudioUrl.value = audio
+    currentDocumentTitle.value = doc?.document_title || 'Audio Recording'
     isAudioModalOpen.value = true
-  } else {
-    showToast('Audio view URL not available. Please try again later.', 'error')
+  } catch {
+    showToast('Audio is not available for this document.', 'error')
   }
 }
 
@@ -534,95 +373,30 @@ const closeAudioModal = () => {
   currentAudioUrl.value = ''
 }
 
+const guardCompleted = (documentId) => {
+  const doc = documents.value.find((d) => d.id === documentId)
+  if (doc && doc.status !== 'COMPLETED') {
+    showToast(`Document is ${doc.status.toLowerCase()}. Please wait for processing to complete.`, 'error')
+    return false
+  }
+  return true
+}
+
 const downloadPDF = async (documentId) => {
+  if (!guardCompleted(documentId)) return
+  downloadingPDF.value = { ...downloadingPDF.value, [documentId]: true }
   try {
-    const doc = documents.value.find((d) => d.id === documentId)
-    if (doc && doc.status !== 'COMPLETED') {
-      showToast(
-        `Document is ${doc.status.toLowerCase()}. Please wait for processing to complete.`,
-        'error',
-      )
-      return
-    }
-
-    downloadingPDF.value = { ...downloadingPDF.value, [documentId]: true }
-
-    const response = await fetch(`${API_BASE}/socratic/download_pdf/${documentId}/`, {
-      method: 'GET',
-      credentials: 'include',
-    })
-
-    if (response.ok) {
-      const blob = await response.blob()
-      const filename =
-        response.headers.get('Content-Disposition')?.split('filename=')[1]?.replace(/"/g, '') ||
-        `document_${documentId}.pdf`
-
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = filename
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      window.URL.revokeObjectURL(url)
-
-      showToast('PDF downloaded successfully!', 'success')
-    } else if (response.status === 401) {
-      router.push('/login?session_expired=true')
-    } else {
-      showToast('Failed to download PDF', 'error')
-    }
-  } catch (err) {
-    console.error('Error downloading PDF:', err)
-    showToast('Network error. Please try again.', 'error')
+    await download(documentId, 'pdf')
   } finally {
     downloadingPDF.value = { ...downloadingPDF.value, [documentId]: false }
   }
 }
 
 const downloadAudio = async (documentId) => {
+  if (!guardCompleted(documentId)) return
+  downloadingAudio.value = { ...downloadingAudio.value, [documentId]: true }
   try {
-    const doc = documents.value.find((d) => d.id === documentId)
-    if (doc && doc.status !== 'COMPLETED') {
-      showToast(
-        `Document is ${doc.status.toLowerCase()}. Please wait for processing to complete.`,
-        'error',
-      )
-      return
-    }
-
-    downloadingAudio.value = { ...downloadingAudio.value, [documentId]: true }
-
-    const response = await fetch(`${API_BASE}/socratic/download_audio/${documentId}/`, {
-      method: 'GET',
-      credentials: 'include',
-    })
-
-    if (response.ok) {
-      const blob = await response.blob()
-      const filename =
-        response.headers.get('Content-Disposition')?.split('filename=')[1]?.replace(/"/g, '') ||
-        `audio_${documentId}.mp3`
-
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = filename
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      window.URL.revokeObjectURL(url)
-
-      showToast('Audio downloaded successfully!', 'success')
-    } else if (response.status === 401) {
-      router.push('/login')
-    } else {
-      showToast('Failed to download audio', 'error')
-    }
-  } catch (err) {
-    console.error('Error downloading audio:', err)
-    showToast('Network error. Please try again.', 'error')
+    await download(documentId, 'audio')
   } finally {
     downloadingAudio.value = { ...downloadingAudio.value, [documentId]: false }
   }
@@ -645,33 +419,10 @@ const cancelDelete = () => {
 }
 
 const deleteDocument = async (documentId) => {
+  deleting.value = { ...deleting.value, [documentId]: true }
+  deleteConfirmId.value = null
   try {
-    deleting.value = { ...deleting.value, [documentId]: true }
-    deleteConfirmId.value = null
-
-    const response = await fetch(`${API_BASE}/socratic/delete/${documentId}/`, {
-      method: 'DELETE',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-
-    if (response.ok || response.status === 204) {
-      documents.value = documents.value.filter((doc) => doc.id !== documentId)
-      showToast('Document deleted successfully', 'success')
-    } else if (response.status === 401) {
-      router.push('/login?session_expired=true')
-    } else if (response.status === 404) {
-      showToast('Document not found', 'error')
-      await fetchDocuments()
-    } else {
-      const errorData = await response.json().catch(() => ({}))
-      showToast(errorData.error || 'Failed to delete document', 'error')
-    }
-  } catch (err) {
-    console.error('Error deleting document:', err)
-    showToast('Network error. Please try again.', 'error')
+    await remove(documentId)
   } finally {
     deleting.value = { ...deleting.value, [documentId]: false }
   }
@@ -679,11 +430,6 @@ const deleteDocument = async (documentId) => {
 
 onMounted(() => {
   fetchDocuments()
-})
-
-onUnmounted(() => {
-  disconnectSSE()
-  stopPolling()
 })
 </script>
 
