@@ -81,8 +81,8 @@
     <div v-if="!loading && !error && items.length === 0" class="empty-state">
       <div class="empty-icon">📚</div>
       <h3>No Community Sets Yet</h3>
-      <p>Be the first to share a study set with the community!</p>
-      <router-link to="/upload" class="upload-cta-btn"> Upload Your First Document </router-link>
+      <p>Be the first! On your dashboard, tick <strong>Share with the community</strong> on any finished study set and it appears here within a minute.</p>
+      <router-link to="/dashboard" class="upload-cta-btn"> Go to my study sets </router-link>
     </div>
 
     <div v-if="!loading && items.length > 0 && shown.length === 0" class="no-results">

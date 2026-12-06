@@ -103,6 +103,14 @@
           <div v-if="downloading" class="mini-spinner dark" style="position: absolute; top: 10px; right: 10px"></div>
         </div>
       </div>
+
+      <label class="share-row" :title="doc.is_public ? 'Anyone can find this set in the Community tab' : 'Only you can see this set'">
+        <input type="checkbox" :checked="doc.is_public" @change="$emit('share', doc, $event.target.checked)" />
+        <span>
+          <strong>Share with the community</strong>
+          <small>{{ doc.is_public ? 'Public: other students can study and test it.' : 'Private: only you can see it.' }}</small>
+        </span>
+      </label>
     </div>
 
     <!-- FAILED -->
@@ -202,7 +210,7 @@ const props = defineProps({
   downloading: { type: Boolean, default: false },
   allowed: { type: Boolean, default: false },
 })
-defineEmits(['delete', 'download'])
+defineEmits(['delete', 'download', 'share'])
 
 const STAGES = [
   { key: 'extracting', label: 'Reading' },
@@ -879,4 +887,7 @@ const formatTime = (timestamp) => {
 a.action-card { text-decoration: none; color: inherit; }
 a.btn-action { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .btn-action.locked { opacity: 0.75; }
+.share-row { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 10px 12px; border: 1px dashed #cfd8dc; border-radius: 10px; cursor: pointer; font-size: 0.9rem; }
+.share-row input { margin-top: 3px; accent-color: #27ae60; }
+.share-row small { display: block; color: #7b8794; margin-top: 2px; }
 </style>

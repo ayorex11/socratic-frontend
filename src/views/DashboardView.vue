@@ -76,6 +76,7 @@
             :allowed="canDownload(d)"
             @delete="askDelete"
             @download="downloadDocx"
+            @share="(d, on) => setVisibility(d.id, on)"
           />
         </div>
       </div>
@@ -126,7 +127,7 @@ import HowItWorks from '@/components/HowItWorks.vue'
 import ToastContainer from '@/components/ToastContainer.vue'
 
 const { showToast } = useToast()
-const { documents, loading, error, fetchDocuments, remove, sseConnected, processingCount } = useDocuments({ toast: showToast })
+const { documents, loading, error, fetchDocuments, remove, sseConnected, processingCount, setVisibility } = useDocuments({ toast: showToast })
 const { canDownload, downloadDocx, downloading } = useDownload({ toast: showToast })
 
 const summary = ref([])
