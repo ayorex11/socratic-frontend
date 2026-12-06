@@ -6,13 +6,15 @@ const STATUS = { queued: 'PENDING', processing: 'PROCESSING', completed: 'COMPLE
 
 export function normalizeUser(u) {
   if (!u) return null
+  // Paid means a non-free plan that has not expired (the server applies the same rule).
+  const active = u.plan !== 'free' && !!u.plan_expires_at && new Date(u.plan_expires_at).getTime() > Date.now()
   return {
     ...u,
     user_email: u.email,
-    premium_user: u.plan !== 'free',
+    premium_user: active,
     premium_expiry: u.plan_expires_at,
     remaining_generations:
-      u.plan !== 'free' ? null : Math.max(0, (u.free_generations_limit ?? 3) - (u.free_generations_used ?? 0)),
+      active ? null : Math.max(0, (u.free_generations_limit ?? 3) - (u.free_generations_used ?? 0)),
   }
 }
 
