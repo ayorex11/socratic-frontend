@@ -15,7 +15,7 @@
 
       <div class="pricing-header">
         <h1>Simple, Transparent Pricing</h1>
-        <p>Every plan includes Study, Test and Voice modes and the Socratic tutor. Paid plans unlock deep sets and downloads.</p>
+        <p>Every plan includes Study, Test and Voice modes and the Socratic tutor. Monthly plans add deep sets, downloads and AI-graded tests.</p>
       </div>
 
       <div v-if="locationStore.isLoading" class="loading-state">
@@ -36,7 +36,9 @@
             <li>✓ Up to <strong>150 questions</strong> per set</li>
             <li>✓ Notes up to ~60,000 characters</li>
             <li>✓ Study, Test and Voice drill</li>
-            <li>✓ Hints and Socratic tutor</li>
+            <li>✓ Hints and "Think with me" tutor</li>
+            <li>✓ Share sets with the community</li>
+            <li class="locked">✗ AI-graded tests</li>
             <li class="locked">✗ Downloads and printing</li>
           </ul>
           <button v-if="isLoggedIn" @click="handleFreePlan" class="plan-button secondary" :disabled="isProcessing">
@@ -60,6 +62,7 @@
             <li>✓ Notes up to ~120,000 characters</li>
             <li>✓ <strong>Download Q&amp;A notes</strong> (Word) and print</li>
             <li>✓ Unlocked forever for that set</li>
+            <li class="locked">✗ AI-graded tests (monthly plans)</li>
             <li>✓ Pay only when you need it</li>
           </ul>
           <button
@@ -97,6 +100,7 @@
             <li>✓ Up to <strong>300 questions</strong> each</li>
             <li>✓ Notes up to ~120,000 characters</li>
             <li>✓ <strong>Download Q&amp;A notes</strong> (Word) and print</li>
+            <li>✓ <strong>AI-graded tests</strong>: write all answers, get marks and what to polish</li>
             <li>✓ Open shared deep sets</li>
             <li>✓ No need to delete: generate freely</li>
           </ul>
@@ -128,6 +132,7 @@
             <li>✓ Up to <strong>300 questions</strong> each</li>
             <li>✓ Notes up to ~120,000 characters</li>
             <li>✓ <strong>Download Q&amp;A notes</strong> (Word) and print</li>
+            <li>✓ <strong>AI-graded tests</strong>: write all answers, get marks and what to polish</li>
             <li>✓ Open shared deep sets</li>
             <li>✓ No school email needed</li>
           </ul>
@@ -283,12 +288,14 @@ const handlePremiumPlan = async () => {
 
 const rows = [
   { label: 'Study, Test and Voice modes', v: ['✓', '✓', '✓', '✓'] },
-  { label: 'Socratic tutor and hints', v: ['✓', '✓', '✓', '✓'] },
+  { label: 'Hints and "Think with me" tutor', v: ['✓', '✓', '✓', '✓'] },
   { label: 'Spaced repetition', v: ['✓', '✓', '✓', '✓'] },
   { label: 'Study sets', v: ['3', '1 per credit', 'Unlimited', 'Unlimited'] },
   { label: 'Questions per set', v: ['Up to 150', 'Up to 300', 'Up to 300', 'Up to 300'] },
   { label: 'Notes length', v: ['~60,000 chars', '~120,000 chars', '~120,000 chars', '~120,000 chars'] },
   { label: 'Download Q&A notes (Word) and print', v: ['-', '✓ that set', '✓', '✓'] },
+  { label: 'AI-graded tests (up to 20 a day)', v: ['-', '-', '✓', '✓'] },
+  { label: 'Share sets with the community', v: ['✓', '✓', '✓', '✓'] },
   { label: 'Open shared deep sets', v: ['-', '-', '✓', '✓'] },
 ]
 const plans = ['Starter', 'Single Deep Set', 'Student Plan', 'Premium Plan']
