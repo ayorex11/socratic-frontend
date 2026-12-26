@@ -29,6 +29,19 @@ export function pickCards(cards, { scope = 'due', topics = null, limit = null, s
   return pool
 }
 
+/**
+ * Order a picked pool: 'due' keeps due-then-new-then-rest, 'random' shuffles, 'missed' puts the
+ * cards you have missed first and keeps the rest in due order.
+ */
+export function orderCards(pool, order = 'due', rnd = Math.random) {
+  if (order === 'random') return shuffled(pool, rnd)
+  if (order === 'missed') {
+    const isMissed = (c) => !c.is_new && c.level === 0
+    return [...pool.filter(isMissed), ...pool.filter((c) => !isMissed(c))]
+  }
+  return pool
+}
+
 export function shuffled(arr, rnd = Math.random) {
   const a = arr.slice()
   for (let i = a.length - 1; i > 0; i--) {

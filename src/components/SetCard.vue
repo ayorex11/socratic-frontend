@@ -1,207 +1,80 @@
 <template>
-  <div class="processing-card" :class="cardStateClass">
+  <article class="set" :class="cardStateClass">
     <!-- COMPLETED -->
-    <div v-if="doc.status === 'COMPLETED'" class="card-content completed-content">
-      <div class="completed-header">
-        <div class="title-section">
-          <div class="success-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <path d="M20 6L9 17l-5-5" />
-            </svg>
+    <template v-if="doc.status === 'COMPLETED'">
+      <header class="head">
+        <div class="titles">
+          <div class="trow">
+            <h3 class="document-title">{{ doc.title }}</h3>
+            <span v-if="summary && summary.due" class="due-badge">{{ summary.due }} due</span>
+            <span v-if="doc.is_premium_generation" class="tag">Deep set</span>
+            <span v-if="doc.is_public" class="tag">Shared</span>
           </div>
-          <div>
-            <div class="title-wrapper">
-              <h3 class="document-title">{{ doc.title }}</h3>
-              <span v-if="doc.is_premium_generation" class="premium-doc-badge">Deep set ✨</span>
-              <span v-if="doc.is_public" class="premium-doc-badge shared">Shared</span>
-            </div>
-            <p class="completion-time">{{ doc.card_count }} questions · {{ formatTime(doc.created_at) }}</p>
+          <p class="sub">{{ doc.card_count }} questions · {{ formatTime(doc.created_at) }}</p>
+        </div>
+        <div ref="menuEl" class="menu">
+          <button class="sx-iconbtn" aria-haspopup="menu" :aria-expanded="menuOpen" aria-label="More actions" @click="menuOpen = !menuOpen"><Ellipsis :size="22" /></button>
+          <div v-if="menuOpen" class="pop" role="menu">
+            <router-link role="menuitem" :to="`/sets/${doc.id}`" @click="menuOpen = false"><List :size="18" /> All questions</router-link>
+            <button v-if="allowed" role="menuitem" :disabled="downloading" @click="$emit('download', doc); menuOpen = false"><Download :size="18" /> {{ downloading ? 'Preparing…' : 'Download (.docx)' }}</button>
+            <router-link v-else role="menuitem" to="/pricing" title="Downloads need a deep set or a paid plan"><Lock :size="18" /> Download (paid)</router-link>
+            <button role="menuitem" @click="$emit('share', doc, !doc.is_public); menuOpen = false"><Share2 :size="18" /> {{ doc.is_public ? 'Make private' : 'Share with community' }}</button>
+            <button role="menuitem" class="danger" :disabled="deleting" @click="$emit('delete', doc.id); menuOpen = false"><Trash2 :size="18" /> Delete</button>
           </div>
         </div>
-        <button class="icon-btn delete-icon" :disabled="deleting" title="Delete study set" @click="$emit('delete', doc.id)">
-          <svg v-if="!deleting" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
-          </svg>
-          <div v-else class="mini-spinner"></div>
-        </button>
-      </div>
+      </header>
 
       <div v-if="summary" class="mastery">
-        <div class="mbar" :title="`${summary.mastered} mastered of ${summary.total}`">
+        <div class="sx-bar" :title="`${summary.mastered} mastered of ${summary.total}`">
           <i class="m" :style="{ width: pct(summary.mastered) + '%' }"></i>
           <i class="l" :style="{ width: pct(learning) + '%' }"></i>
         </div>
-        <p class="mtext">
-          {{ summary.mastered }} mastered · {{ learning }} learning · {{ summary.new }} new
-          <strong v-if="summary.due" class="due"> · {{ summary.due }} due</strong>
-        </p>
+        <p class="mtext">{{ summary.mastered }} mastered · {{ learning }} learning · {{ summary.new }} new</p>
       </div>
 
-      <div class="action-grid">
-        <router-link :to="`/sets/${doc.id}/study`" class="action-card quiz-card">
-          <div class="action-icon quiz-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3M12 17h.01" />
-            </svg>
-          </div>
-          <div class="action-info">
-            <div class="action-label">1. Study</div>
-            <div class="action-sublabel">{{ studyHint }}</div>
-          </div>
-        </router-link>
-
-        <router-link :to="`/sets/${doc.id}/test`" class="action-card flashcard-card">
-          <div class="action-icon flashcard-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="3" y="4" width="18" height="16" rx="2" ry="2" />
-              <line x1="3" y1="10" x2="21" y2="10" />
-            </svg>
-          </div>
-          <div class="action-info">
-            <div class="action-label">2. Test</div>
-            <div class="action-sublabel">After studying</div>
-          </div>
-        </router-link>
-
-        <router-link :to="`/sets/${doc.id}/voice`" class="action-card audio-card">
-          <div class="action-icon audio-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3zM19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" />
-            </svg>
-          </div>
-          <div class="action-info">
-            <div class="action-label">3. Voice</div>
-            <div class="action-sublabel">Hands-free</div>
-          </div>
-        </router-link>
-
-        <div class="action-card pdf-card">
-          <div class="action-icon pdf-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
-              <path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3" />
-            </svg>
-          </div>
-          <div class="action-info">
-            <div class="action-label">Q&amp;A notes</div>
-            <div class="action-buttons">
-              <router-link class="btn-action view" :to="`/sets/${doc.id}`">Open</router-link>
-              <button
-                v-if="allowed"
-                class="btn-action download"
-                :disabled="downloading"
-                @click="$emit('download', doc)"
-              >
-                {{ downloading ? '…' : 'Download' }}
-              </button>
-              <router-link v-else class="btn-action download locked" to="/pricing" title="Downloads need a deep set or a paid plan">
-                🔒 DL
-              </router-link>
-            </div>
-          </div>
-          <div v-if="downloading" class="mini-spinner dark" style="position: absolute; top: 10px; right: 10px"></div>
-        </div>
+      <div class="actions">
+        <router-link :to="`/sets/${doc.id}/study`" class="sx-btn primary big study">Study</router-link>
+        <router-link :to="`/sets/${doc.id}/test`" class="sx-btn well big">Test</router-link>
+        <router-link :to="`/sets/${doc.id}/voice`" class="sx-btn well big"><Mic :size="18" /> Voice</router-link>
       </div>
-
-      <label class="share-row" :title="doc.is_public ? 'Anyone can find this set in the Community tab' : 'Only you can see this set'">
-        <input type="checkbox" :checked="doc.is_public" @change="$emit('share', doc, $event.target.checked)" />
-        <span>
-          <strong>Share with the community</strong>
-          <small>{{ doc.is_public ? 'Public: other students can study and test it.' : 'Private: only you can see it.' }}</small>
-        </span>
-      </label>
-    </div>
+    </template>
 
     <!-- FAILED -->
-    <div v-else-if="doc.status === 'FAILED'" class="card-content failed-content">
-      <div class="failed-header">
-        <div class="error-icon">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
-        </div>
-        <div class="failed-info">
+    <template v-else-if="doc.status === 'FAILED'">
+      <header class="head">
+        <div class="titles">
           <h3 class="document-title">{{ doc.title }}</h3>
-          <p class="error-message">{{ doc.error_message || 'Processing failed.' }} Your credit was returned.</p>
+          <p class="sub failed">{{ doc.error_message || 'Processing failed.' }} Your credit was returned.</p>
         </div>
-        <button class="icon-btn delete-icon" :disabled="deleting" title="Remove" @click="$emit('delete', doc.id)">
-          <svg v-if="!deleting" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-          <div v-else class="mini-spinner"></div>
-        </button>
-      </div>
-    </div>
+        <button class="sx-iconbtn" :disabled="deleting" title="Remove" aria-label="Remove" @click="$emit('delete', doc.id)"><X :size="22" /></button>
+      </header>
+    </template>
 
     <!-- PROCESSING -->
-    <div v-else class="card-content processing-content">
-      <div class="processing-header">
-        <div class="title-row">
-          <div class="title-wrapper">
+    <template v-else>
+      <header class="head">
+        <div class="titles">
+          <div class="trow">
             <h3 class="document-title">{{ doc.title }}</h3>
-            <span v-if="doc.is_premium_generation" class="premium-doc-badge">Deep set ✨</span>
+            <span v-if="doc.is_premium_generation" class="tag">Deep set</span>
           </div>
-          <div class="status-badge processing-badge">
-            <div class="pulse-dot"></div>
-            Processing
-          </div>
+          <p class="sub"><span class="dot"></span> {{ stageConfig.label }}</p>
         </div>
+        <span class="pct">{{ doc.progress || 0 }}%</span>
+      </header>
+      <div class="sx-bar thick"><i class="m" :style="{ width: `${doc.progress || 0}%` }"></i></div>
+      <p class="mtext">{{ doc.stage_message || 'Please wait…' }}</p>
+      <div class="steps" aria-hidden="true">
+        <span v-for="(s, i) in STAGES" :key="s.key" :class="{ done: i < stageIndex, now: i === stageIndex }">{{ s.label }}</span>
       </div>
-
-      <div class="current-stage">
-        <div class="stage-icon-container" :class="stageConfig.colorClass">
-          <component :is="stageConfig.icon" class="stage-icon rotating" />
-        </div>
-        <div class="stage-details">
-          <div class="stage-label">{{ stageConfig.label }}</div>
-          <div class="stage-message">{{ doc.stage_message || 'Please wait...' }}</div>
-        </div>
-      </div>
-
-      <div class="progress-section">
-        <div class="progress-header">
-          <span class="progress-label">Progress</span>
-          <span class="progress-percentage">{{ doc.progress || 0 }}%</span>
-        </div>
-        <div class="progress-track">
-          <div class="progress-fill" :class="stageConfig.progressClass" :style="{ width: `${doc.progress || 0}%` }">
-            <div class="progress-shine"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="stage-tracker">
-        <div
-          v-for="(s, i) in STAGES"
-          :key="s.key"
-          class="stage-dot"
-          :class="{ completed: i < stageIndex, active: i === stageIndex, pending: i > stageIndex }"
-          :title="s.label"
-        >
-          <svg v-if="i < stageIndex" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M20 6L9 17l-5-5" />
-          </svg>
-        </div>
-      </div>
-
-      <div class="time-estimate">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10" />
-          <path d="M12 6v6l4 2" />
-        </svg>
-        <span>Usually takes a few minutes. You can leave this page.</span>
-      </div>
-    </div>
-  </div>
+      <p class="mtext">Usually takes a few minutes. You can leave this page.</p>
+    </template>
+  </article>
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { FileText, Brain, Save, Clock } from 'lucide-vue-next'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { Ellipsis, List, Download, Lock, Share2, Trash2, Mic, X } from 'lucide-vue-next'
 
 const props = defineProps({
   doc: { type: Object, required: true },
@@ -212,19 +85,36 @@ const props = defineProps({
 })
 defineEmits(['delete', 'download', 'share'])
 
+const menuOpen = ref(false)
+const menuEl = ref(null)
+const onDoc = (e) => {
+  if (menuOpen.value && menuEl.value && !menuEl.value.contains(e.target)) menuOpen.value = false
+}
+const onEsc = (e) => {
+  if (e.key === 'Escape') menuOpen.value = false
+}
+onMounted(() => {
+  document.addEventListener('click', onDoc)
+  document.addEventListener('keydown', onEsc)
+})
+onUnmounted(() => {
+  document.removeEventListener('click', onDoc)
+  document.removeEventListener('keydown', onEsc)
+})
+
 const STAGES = [
   { key: 'extracting', label: 'Reading' },
   { key: 'generating', label: 'Writing questions' },
   { key: 'saving', label: 'Saving' },
 ]
-const CONFIG = {
-  queued: { label: 'Waiting in line', icon: Clock, colorClass: 'stage-pending', progressClass: 'progress-pending' },
-  retrying: { label: 'Trying again', icon: Clock, colorClass: 'stage-pending', progressClass: 'progress-pending' },
-  extracting: { label: 'Reading your notes', icon: FileText, colorClass: 'stage-extracting', progressClass: 'progress-extracting' },
-  generating: { label: 'Writing questions', icon: Brain, colorClass: 'stage-summary', progressClass: 'progress-summary' },
-  saving: { label: 'Saving your set', icon: Save, colorClass: 'stage-quiz', progressClass: 'progress-quiz' },
+const LABELS = {
+  queued: 'Waiting in line',
+  retrying: 'Trying again',
+  extracting: 'Reading your notes',
+  generating: 'Writing questions',
+  saving: 'Saving your set',
 }
-const stageConfig = computed(() => CONFIG[props.doc.stage] || CONFIG.queued)
+const stageConfig = computed(() => ({ label: LABELS[props.doc.stage] || LABELS.queued }))
 const stageIndex = computed(() => STAGES.findIndex((s) => s.key === props.doc.stage))
 
 const cardStateClass = computed(() => ({
@@ -235,11 +125,6 @@ const cardStateClass = computed(() => ({
 
 const learning = computed(() => (props.summary ? Math.max(0, props.summary.total - props.summary.new - props.summary.mastered) : 0))
 const pct = (n) => (props.summary && props.summary.total ? Math.round((n / props.summary.total) * 100) : 0)
-const studyHint = computed(() => {
-  if (!props.summary) return 'Start here'
-  if (props.summary.due) return `${props.summary.due} due now`
-  return props.summary.new === props.summary.total ? 'Start here' : 'Keep going'
-})
 
 const formatTime = (timestamp) => {
   const diff = Date.now() - new Date(timestamp).getTime()
@@ -254,640 +139,39 @@ const formatTime = (timestamp) => {
 </script>
 
 <style scoped>
-.processing-card {
-  background: white;
-  border-radius: 16px;
-  overflow: hidden;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  border: 2px solid transparent;
-}
-
-.processing-card:hover {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  transform: translateY(-2px);
-}
-
-.state-completed {
-  border-color: #10b981;
-}
-
-.state-failed {
-  border-color: #ef4444;
-}
-
-.state-processing {
-  border-color: #3b82f6;
-}
-
-.card-content {
-  padding: 24px;
-}
-
-/* COMPLETED STATE */
-.completed-content {
-  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
-}
-
-.completed-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 20px;
-}
-
-.title-section {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  flex: 1;
-}
-
-.success-icon {
-  width: 40px;
-  height: 40px;
-  background: #10b981;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  flex-shrink: 0;
-}
-
-.document-title {
-  font-size: 18px;
-  font-weight: 700;
-  color: #1f2937;
-  margin: 0 0 4px 0;
-  line-height: 1.3;
-}
-
-.completion-time {
-  font-size: 13px;
-  color: #059669;
-  margin: 0;
-  font-weight: 500;
-}
-
-.icon-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  border: none;
-  background: rgba(0, 0, 0, 0.05);
-  color: #6b7280;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-}
-
-.icon-btn:hover:not(:disabled) {
-  background: rgba(0, 0, 0, 0.1);
-  transform: scale(1.1);
-}
-
-.icon-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.action-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 12px;
-}
-
-.action-card {
-  padding: 16px;
-  border-radius: 12px;
-  border: 2px solid;
-  background: white;
-  cursor: pointer;
-  transition: all 0.2s;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  text-align: center;
-  position: relative;
-}
-
-.action-card:hover:not(:disabled) {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
-}
-
-.action-card:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.pdf-card {
-  border-color: #fca5a5;
-}
-
-.pdf-card:hover:not(:disabled) {
-  border-color: #ef4444;
-  background: #fef2f2;
-}
-
-.audio-card {
-  border-color: #93c5fd;
-}
-
-.audio-card:hover:not(:disabled) {
-  border-color: #3b82f6;
-  background: #eff6ff;
-}
-
-.quiz-card {
-  border-color: #fcd34d;
-}
-
-.quiz-card:hover:not(:disabled) {
-  border-color: #f59e0b;
-  background: #fffbeb;
-}
-
-.flashcard-card {
-  border-color: #8b5cf6;
-}
-
-.flashcard-card:hover:not(:disabled) {
-  border-color: #7c3aed;
-  background: #f5f3ff;
-}
-
-.action-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-}
-
-.pdf-icon {
-  background: #ef4444;
-}
-
-.audio-icon {
-  background: #3b82f6;
-}
-
-.quiz-icon {
-  background: #f59e0b;
-}
-
-.flashcard-icon {
-  background: #8b5cf6;
-}
-
-.action-info {
-  flex: 1;
-}
-
-.action-label {
-  font-weight: 700;
-  font-size: 14px;
-  color: #1f2937;
-  margin-bottom: 2px;
-}
-
-.action-sublabel {
-  font-size: 12px;
-  color: #6b7280;
-  font-weight: 500;
-}
-
-.action-buttons {
-  display: flex;
-  gap: 8px;
-  margin-top: 6px;
-  justify-content: center;
-}
-
-.btn-action {
-  font-size: 12px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  font-weight: 600;
-  cursor: pointer;
-  border: none;
-  transition: all 0.2s;
-}
-
-.btn-action.view {
-  background: #f3f4f6;
-  color: #4b5563;
-}
-
-.btn-action.view:hover {
-  background: #e5e7eb;
-}
-
-.btn-action.download {
-  background: #e0f2fe;
-  color: #0284c7;
-}
-
-.btn-action.download:hover:not(:disabled) {
-  background: #bae6fd;
-}
-
-.btn-action.download:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.title-wrapper {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 4px 0;
-}
-
-.title-wrapper .document-title {
-  margin: 0;
-}
-
-.premium-doc-badge {
-  background: #fdf2e9;
-  color: #d35400;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 10px;
-  border: 1px solid #e67e22;
-  white-space: nowrap;
-}
-
-/* FAILED STATE */
-.failed-content {
-  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
-}
-
-.failed-header {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-
-.error-icon {
-  width: 40px;
-  height: 40px;
-  background: #ef4444;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  flex-shrink: 0;
-}
-
-.failed-info {
-  flex: 1;
-}
-
-.error-message {
-  font-size: 14px;
-  color: #dc2626;
-  margin: 4px 0 0 0;
-  line-height: 1.5;
-}
-
-/* PROCESSING STATE */
-.processing-content {
-  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-}
-
-.processing-header {
-  margin-bottom: 20px;
-}
-
-.title-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
-.status-badge {
-  padding: 6px 12px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-.processing-badge {
-  background: #3b82f6;
-  color: white;
-}
-
-.pulse-dot {
-  width: 8px;
-  height: 8px;
-  background: white;
-  border-radius: 50%;
-  animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.5;
-    transform: scale(0.8);
-  }
-}
-
-.current-stage {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  margin-bottom: 24px;
-  padding: 16px;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-
-.stage-icon-container {
-  width: 56px;
-  height: 56px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.stage-icon {
-  width: 28px;
-  height: 28px;
-  color: white;
-}
-
-.rotating {
-  animation: rotate 3s linear infinite;
-}
-
-@keyframes rotate {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.stage-pending {
-  background: #6b7280;
-}
-
-.stage-extracting {
-  background: #3b82f6;
-}
-
-.stage-summary {
-  background: #8b5cf6;
-}
-
-.stage-pdf {
-  background: #ef4444;
-}
-
-.stage-audio {
-  background: #10b981;
-}
-
-.stage-quiz {
-  background: #f59e0b;
-}
-
-.stage-details {
-  flex: 1;
-  min-width: 0;
-}
-
-.stage-label {
-  font-size: 16px;
-  font-weight: 700;
-  color: #1f2937;
-  margin-bottom: 4px;
-}
-
-.stage-message {
-  font-size: 14px;
-  color: #6b7280;
-  line-height: 1.4;
-}
-
-.progress-section {
-  margin-bottom: 20px;
-}
-
-.progress-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.progress-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #374151;
-}
-
-.progress-percentage {
-  font-size: 15px;
-  font-weight: 700;
-  color: #1f2937;
-}
-
-.progress-track {
-  height: 12px;
-  background: rgba(0, 0, 0, 0.08);
-  border-radius: 6px;
-  overflow: hidden;
-  position: relative;
-}
-
-.progress-fill {
-  height: 100%;
-  border-radius: 6px;
-  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  overflow: hidden;
-}
-
-.progress-shine {
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
-  animation: shine 2s infinite;
-}
-
-@keyframes shine {
-  to {
-    left: 100%;
-  }
-}
-
-.progress-pending {
-  background: #6b7280;
-}
-
-.progress-extracting {
-  background: #3b82f6;
-}
-
-.progress-summary {
-  background: #8b5cf6;
-}
-
-.progress-pdf {
-  background: #ef4444;
-}
-
-.progress-audio {
-  background: #10b981;
-}
-
-.progress-quiz {
-  background: #f59e0b;
-}
-
-.stage-tracker {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 16px;
-  padding: 12px;
-  background: white;
-  border-radius: 10px;
-}
-
-.stage-dot {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.3s;
-  cursor: pointer;
-}
-
-.stage-dot.completed {
-  background: #10b981;
-  color: white;
-}
-
-.stage-dot.active {
-  background: #3b82f6;
-  color: white;
-  animation: pulse-dot 2s infinite;
-}
-
-@keyframes pulse-dot {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
-  }
-  50% {
-    box-shadow: 0 0 0 8px rgba(59, 130, 246, 0);
-  }
-}
-
-.stage-dot.pending {
-  background: #e5e7eb;
-  color: #9ca3af;
-}
-
-.time-estimate {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 10px;
-  background: white;
-  border-radius: 8px;
-  font-size: 13px;
-  color: #6b7280;
-  font-weight: 500;
-}
-
-.mini-spinner {
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: white;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-.mini-spinner.dark {
-  border-color: rgba(0, 0, 0, 0.1);
-  border-top-color: currentColor;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Responsive */
-@media (max-width: 640px) {
-  .card-content {
-    padding: 16px;
-  }
-
-  .document-title {
-    font-size: 16px;
-  }
-
-  .action-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .current-stage {
-    flex-direction: column;
-    text-align: center;
-  }
-
-  .title-row {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-}
-
-.premium-doc-badge.shared { background: #e8f5e9; color: #1e7e46; }
-.mastery { margin: 4px 0 14px; }
-.mbar { height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; display: flex; }
-.mbar > i { display: block; height: 100%; }
-.mbar .m { background: #27ae60; }
-.mbar .l { background: #9ad8b3; }
-.mtext { margin: 6px 0 0; font-size: 0.85rem; color: #5a6c7d; }
-.due { color: #b7791f; }
-a.action-card { text-decoration: none; color: inherit; }
-a.btn-action { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
-.btn-action.locked { opacity: 0.75; }
-.share-row { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 10px 12px; border: 1px dashed #cfd8dc; border-radius: 10px; cursor: pointer; font-size: 0.9rem; }
-.share-row input { margin-top: 3px; accent-color: #27ae60; }
-.share-row small { display: block; color: #7b8794; margin-top: 2px; }
+.set { background: var(--sx-card); border-radius: 16px; box-shadow: var(--sx-shadow); padding: 32px; display: grid; gap: 16px; align-content: start; min-width: 0; font-family: var(--sx-font); color: var(--sx-ink); }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.titles { min-width: 0; }
+.trow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.document-title { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.2px; margin: 0; overflow-wrap: anywhere; }
+.due-badge { background: var(--sx-primary-soft); color: var(--sx-primary-ink); font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+.tag { background: var(--sx-well); color: var(--sx-muted); font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+.sub { margin: 4px 0 0; color: var(--sx-muted); font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.sub.failed { color: var(--sx-red-ink); display: block; }
+.menu { position: relative; flex: none; margin: -6px -10px 0 0; }
+.pop { position: absolute; right: 0; top: 44px; z-index: 20; min-width: 220px; background: #fff; border-radius: 12px; box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.25), 0 0 0 1px var(--sx-line); padding: 6px; display: grid; }
+.pop a, .pop button { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--sx-ink); text-align: left; text-decoration: none; cursor: pointer; }
+.pop a:hover, .pop button:hover { background: var(--sx-well); }
+.pop .danger { color: var(--sx-red); }
+.mastery { display: grid; gap: 8px; }
+.mtext { margin: 0; color: var(--sx-muted); font-size: 14px; }
+.sx-bar.thick { height: 6px; }
+.actions { display: flex; gap: 8px; margin-top: 8px; }
+.actions .study { flex: 1 1 auto; }
+.actions .sx-btn.big { min-height: 56px; }
+.actions .well { padding: 0 20px; }
+.pct { font-weight: 600; color: var(--sx-primary); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sx-primary); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.3; } }
+.steps { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px; font-weight: 600; color: var(--sx-muted); }
+.steps span { background: var(--sx-well); border-radius: 999px; padding: 2px 10px; }
+.steps .done { background: var(--sx-primary-soft); color: var(--sx-primary-ink); }
+.steps .now { background: var(--sx-ink); color: #fff; }
+.state-failed { background: var(--sx-red-soft); box-shadow: none; align-self: start; }
+.state-failed .document-title { color: var(--sx-red-ink); }
+@media (max-width: 560px) {
+  .set { padding: 24px; }
+  .actions .well { padding: 0 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
 </style>

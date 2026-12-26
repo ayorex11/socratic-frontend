@@ -67,9 +67,9 @@
           </router-link>
           <div class="user-menu" v-else>
             <router-link to="/profile" class="username-link" @click="closeMobileMenu">
-              Welcome, {{ authStore.user?.username || authStore.user?.first_name || 'User' }}
+              {{ authStore.user?.username || authStore.user?.first_name || 'User' }}
             </router-link>
-            <button @click="handleLogout" class="logout-btn">Logout</button>
+            <button @click="handleLogout" class="logout-btn">Log out</button>
           </div>
         </div>
 
@@ -260,7 +260,7 @@ onUnmounted(() => {
 
 .navbar {
   background: white;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  border-bottom: 1px solid #e2e8f0;
   position: sticky;
   top: 0;
   z-index: 1000;
@@ -291,10 +291,11 @@ onUnmounted(() => {
 }
 
 .logo-link h2 {
-  color: #27ae60;
+  color: #15803d;
   margin: 0;
-  font-size: clamp(1.4rem, 4vw, 1.8rem);
-  font-weight: bold;
+  font-size: clamp(1.2rem, 4vw, 1.4rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 /* Mobile Menu Button */
@@ -337,7 +338,7 @@ onUnmounted(() => {
 
 .nav-link {
   text-decoration: none;
-  color: #2c3e50;
+  color: #475569;
   font-weight: 500;
   transition: all 0.3s ease;
   padding: clamp(6px, 1.5vw, 8px) clamp(12px, 2vw, 16px);
@@ -346,13 +347,17 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
+.nav-link:hover,
+.nav-link.router-link-active {
+  color: #0f172a;
+  background-color: transparent;
+}
 .nav-link:hover {
-  color: #27ae60;
-  background-color: #f8f9fa;
+  background-color: #f1f5f9;
 }
 
 .register-btn {
-  background: #27ae60;
+  background: #15803d;
   color: white !important;
   padding: clamp(8px, 2vw, 10px) clamp(16px, 3vw, 20px);
   border-radius: 8px;
@@ -364,9 +369,7 @@ onUnmounted(() => {
 }
 
 .register-btn:hover {
-  background: #219a52;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(39, 174, 96, 0.3);
+  background: #166534;
 }
 
 .user-menu {
@@ -376,7 +379,7 @@ onUnmounted(() => {
 }
 
 .username-link {
-  color: #2c3e50;
+  color: #475569;
   font-weight: 500;
   text-decoration: none;
   transition: all 0.3s ease;
@@ -391,13 +394,14 @@ onUnmounted(() => {
 }
 
 .username-link:hover {
-  color: #27ae60;
-  background-color: #f8f9fa;
+  color: #0f172a;
+  background-color: #f1f5f9;
 }
 
 .logout-btn {
-  background: #e74c3c;
-  color: white;
+  font-family: inherit;
+  background: transparent;
+  color: #475569;
   border: none;
   padding: clamp(6px, 1.5vw, 8px) clamp(12px, 2vw, 16px);
   border-radius: 6px;
@@ -409,8 +413,8 @@ onUnmounted(() => {
 }
 
 .logout-btn:hover {
-  background: #c0392b;
-  transform: translateY(-1px);
+  background: #f1f5f9;
+  color: #0f172a;
 }
 
 .main-content {
@@ -507,6 +511,7 @@ onUnmounted(() => {
     font-size: 1rem;
     min-height: 54px;
     font-weight: 600;
+    border: 1px solid #e2e8f0;
   }
 }
 
