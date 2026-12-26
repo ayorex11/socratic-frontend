@@ -107,6 +107,12 @@ const routes = [
     component: () => import('@/views/BrowseDocumentsView.vue'),
     meta: { requiresAuth: true },
   },
+  {
+    path: '/admin',
+    name: 'Admin',
+    component: () => import('@/views/AdminView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true },
+  },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 
@@ -122,6 +128,10 @@ router.beforeEach(async (to) => {
 
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { path: '/login', query: { next: to.fullPath } }
+  }
+  // The server enforces this too (403); this only keeps non-admins from seeing an empty page.
+  if (to.meta.requiresAdmin && !auth.user?.is_admin) {
+    return { path: '/dashboard' }
   }
   if (to.meta.requiresGuest && auth.isAuthenticated) {
     return { path: '/dashboard' }

@@ -42,6 +42,14 @@
             Dashboard
           </router-link>
           <router-link
+            to="/admin"
+            class="nav-link"
+            v-if="authStore.isAuthenticated && authStore.user?.is_admin"
+            @click="closeMobileMenu"
+          >
+            Admin
+          </router-link>
+          <router-link
             to="/login"
             class="nav-link"
             v-if="!authStore.isAuthenticated"
