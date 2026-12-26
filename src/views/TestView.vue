@@ -42,6 +42,7 @@
               <input v-model="mode" type="radio" value="ai" class="sr" />
               <strong>Grade with AI</strong>
               <small>Write all your answers, submit once, and get marks plus what to polish (max {{ AI_MAX }} questions).</small>
+              <small v-if="quota" class="quota" :class="{ none: quota.remaining <= 0 }">{{ quota.remaining }} of {{ quota.limit }} AI-graded tests left today</small>
             </label>
             <router-link v-else to="/pricing" class="opt locked">
               <strong><Lock :size="16" /> Grade with AI (paid plans)</strong>
@@ -69,7 +70,7 @@
     <!-- AI: write everything first -->
     <template v-else-if="phase === 'write'">
       <div class="sx-top">
-        <button class="sx-back" @click="phase = 'setup'"><ArrowLeft :size="20" /> Test setup</button>
+        <button class="sx-back" @click="clearDraft(); confirmBlanks = false; phase = 'setup'"><ArrowLeft :size="20" /> Test setup</button>
         <span>{{ answeredCount }} of {{ queue.length }} answered</span>
       </div>
       <div class="sx-progress"><i :style="{ width: Math.round((answeredCount / queue.length) * 100) + '%' }"></i></div>
@@ -88,7 +89,15 @@
             <button class="sx-btn sm" @click="selfGradeInstead">Mark myself instead</button>
           </span>
         </p>
-        <button class="sx-btn primary big" @click="submitAi">Grade with AI · {{ answeredCount }}/{{ queue.length }} answered</button>
+        <div v-if="confirmBlanks" class="sx-notice warn" role="alertdialog" aria-label="Submit with blank answers">
+          {{ blankCount }} of {{ queue.length }} answers are blank and will count as missed. Submit anyway?
+          <span class="sx-row" style="margin-top: 8px">
+            <button class="sx-btn primary sm" @click="submitAi">Submit anyway</button>
+            <button class="sx-btn sm" @click="confirmBlanks = false">Keep writing</button>
+          </span>
+        </div>
+        <button v-else class="sx-btn primary big" :disabled="!answeredCount" :title="answeredCount ? '' : 'Write at least one answer first'" @click="onGradeClick">Grade with AI · {{ answeredCount }}/{{ queue.length }} answered</button>
+        <p v-if="!answeredCount && !confirmBlanks" class="sx-muted hintline">Write at least one answer to enable grading.</p>
       </div>
     </template>
 
@@ -198,7 +207,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, errorMessage, ApiError } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
@@ -220,6 +229,7 @@ const answers = ref({})
 const aiItems = ref([])
 const aiSummary = ref('')
 const aiLeft = ref(null)
+const quota = ref(null) // { limit, remaining } for today, loaded before the test starts
 const aiError = ref('')
 
 const phase = ref('setup') // setup | write | grading | run | saving | result
@@ -266,8 +276,19 @@ const items = computed(() =>
 )
 const filteredItems = computed(() => (filter.value === 'all' ? items.value : items.value.filter((i) => i.verdict === filter.value)))
 const countOf = (v) => items.value.filter((i) => i.verdict === v).length
+const blankCount = computed(() => queue.value.length - answeredCount.value)
+const blankTopics = computed(() => {
+  const names = queue.value.filter((c) => !(answers.value[c.id] || '').trim()).map((c) => c.topic)
+  return [...new Set(names)]
+})
+const blankNote = computed(() => {
+  if (mode.value !== 'ai' || !blankTopics.value.length || blankCount.value === queue.value.length) return ''
+  const t = blankTopics.value
+  const shown = t.slice(0, 3).join(', ') + (t.length > 3 ? ` and ${t.length - 3} more` : '')
+  return ` You left ${blankCount.value} blank, so also revise: ${shown}.`
+})
 const reviseText = computed(() => {
-  if (aiSummary.value) return aiSummary.value
+  if (aiSummary.value) return aiSummary.value + blankNote.value
   const weak = byTopic.value.filter((t) => t.got < t.total).slice(0, 2)
   const strong = [...byTopic.value].reverse().find((t) => t.got === t.total)
   if (!weak.length) return 'Your recall is complete across every topic. Retake later to keep it that way.'
@@ -282,7 +303,7 @@ const reviseText = computed(() => {
 const finishResult = () => {
   elapsedMin.value = Math.max(1, Math.round((Date.now() - startedAt.value) / 60000))
   filter.value = 'all'
-  openId.value = items.value.find((i) => i.verdict !== 'got')?.card.id ?? null
+  openId.value = null // answers start collapsed; the student opens what they want to read
 }
 
 const start = () => {
@@ -308,7 +329,39 @@ const start = () => {
   phase.value = 'run'
 }
 
+const confirmBlanks = ref(false)
+const onGradeClick = () => {
+  if (!answeredCount.value) return
+  if (blankCount.value) confirmBlanks.value = true
+  else submitAi()
+}
+
+// Typed answers survive a refresh (per set, this tab only) until the test is submitted.
+const DRAFT_KEY = `sx.testdraft.${id}`
+const saveDraft = () => {
+  try {
+    if (phase.value !== 'write') return
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ids: queue.value.map((c) => c.id), answers: answers.value }))
+  } catch { /* storage unavailable: drafts just will not survive a refresh */ }
+}
+const clearDraft = () => { try { sessionStorage.removeItem(DRAFT_KEY) } catch { /* ignore */ } }
+const restoreDraft = () => {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null')
+    if (!d || !Array.isArray(d.ids) || !canAi.value) return
+    const byId = new Map(cards.value.map((c) => [c.id, c]))
+    const q = d.ids.map((i) => byId.get(i)).filter(Boolean)
+    if (!q.length) return
+    queue.value = q
+    answers.value = d.answers || {}
+    mode.value = 'ai'
+    phase.value = 'write'
+  } catch { /* ignore a corrupt draft */ }
+}
+watch(answers, saveDraft, { deep: true })
+
 const submitAi = async () => {
+  confirmBlanks.value = false
   aiError.value = ''
   phase.value = 'grading'
   try {
@@ -318,8 +371,10 @@ const submitAi = async () => {
     aiItems.value = r.items
     aiSummary.value = r.summary
     aiLeft.value = r.remaining_today
+    if (quota.value) quota.value = { ...quota.value, remaining: r.remaining_today }
     grades.value = Object.fromEntries(r.items.map((i) => [i.card_id, i.verdict]))
     finishResult()
+    clearDraft()
     phase.value = 'result'
   } catch (e) {
     phase.value = 'write'
@@ -331,6 +386,7 @@ const submitAi = async () => {
 
 // AI unavailable: keep what was typed and let the student mark themselves, one question at a time.
 const selfGradeInstead = () => {
+  clearDraft()
   grades.value = {}
   aiError.value = ''
   index.value = 0
@@ -371,12 +427,22 @@ const onKey = (e) => {
 onMounted(async () => {
   await load()
   picked.value = topics.value.slice()
+  restoreDraft()
+  if (canAi.value) {
+    try {
+      const q = await api.get('/study/ai-quota')
+      if (typeof q?.remaining === 'number') quota.value = q
+    } catch { /* the count is a convenience; grading still enforces the limit */ }
+  }
   window.addEventListener('keydown', onKey)
 })
 onUnmounted(() => window.removeEventListener('keydown', onKey))
 </script>
 <style scoped>
 .intro { margin: 16px 0 24px; }
+.quota { font-weight: 600; color: var(--sx-primary-ink); }
+.quota.none { color: var(--sx-red-ink); }
+.hintline { margin: 8px 0 0; font-size: 14px; }
 .intro h1 { font-size: 24px; line-height: 34px; font-weight: 600; }
 .intro p { margin-top: 4px; }
 .block { margin-bottom: 24px; }

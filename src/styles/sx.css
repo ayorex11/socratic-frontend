@@ -108,6 +108,7 @@ button.sx-chip.off { background: #fff; border-color: var(--sx-line); color: var(
 /* notices */
 .sx-notice { padding: 12px 16px; border-radius: 12px; font-size: 14px; background: var(--sx-well); color: var(--sx-ink); }
 .sx-notice.err { background: var(--sx-red-soft); color: var(--sx-red-ink); }
+.sx-notice.warn { background: var(--sx-amber-soft); color: #78350f; }
 .sx-notice.info { background: var(--sx-well); color: var(--sx-muted); }
 .sx-notice.ok { background: var(--sx-primary-soft); color: var(--sx-primary-ink); }
 
@@ -152,7 +153,7 @@ textarea.sx-input:focus-visible, .sx-search input:focus-visible { outline: 2px s
 .sx-iconbtn { appearance: none; border: 0; background: transparent; color: var(--sx-muted); width: 40px; height: 40px; border-radius: 8px; display: inline-grid; place-items: center; cursor: pointer; }
 .sx-iconbtn:hover { background: var(--sx-well); color: var(--sx-ink); }
 .sx-panel-body { flex: 1 1 auto; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
-.sx-panel-foot { flex: none; border-top: 1px solid var(--sx-line); padding: 16px 24px; display: flex; gap: 8px; align-items: center; }
+.sx-panel-foot { flex: none; border-top: 1px solid var(--sx-line); padding: 16px 24px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .sx-panel-foot input { flex: 1 1 auto; min-width: 0; min-height: 56px; border: 0; border-radius: 12px; background: var(--sx-well); padding: 0 16px; font: inherit; font-size: 16px; color: var(--sx-ink); }
 .sx-panel-foot input:focus-visible { outline: 2px solid var(--sx-primary); }
 .sx-panel-foot .send { width: 48px; height: 48px; flex: none; border: 0; border-radius: 12px; background: var(--sx-primary); color: #fff; display: grid; place-items: center; cursor: pointer; }

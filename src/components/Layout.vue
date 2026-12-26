@@ -433,7 +433,7 @@ onUnmounted(() => {
 }
 
 /* Mobile Styles */
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .mobile-menu-btn {
     display: flex;
   }
@@ -516,7 +516,7 @@ onUnmounted(() => {
 }
 
 /* Tablet Styles */
-@media (min-width: 768px) and (max-width: 1023px) {
+@media (min-width: 1024px) and (max-width: 1100px) {
   .nav-container {
     padding: 0 16px;
   }

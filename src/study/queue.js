@@ -101,7 +101,8 @@ export function parseAnswer(text) {
       blocks.push({ type: 'p', text: line })
     }
   }
-  return blocks
+  // A list with a single item is just a sentence: show it as plain text.
+  return blocks.map((b) => (b.type === 'list' && b.items.length === 1 ? { type: 'p', text: b.items[0] } : b))
 }
 
 /** How a card's answer should be read aloud. */

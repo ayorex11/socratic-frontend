@@ -179,9 +179,13 @@
           <div v-if="thinking" class="sx-bubble"><span class="sx-spin"></span></div>
           <p v-if="tutorError" class="sx-notice err">{{ tutorError }}</p>
         </div>
-        <form class="sx-panel-foot" @submit.prevent="askTutor">
-          <input v-model="tutorInput" type="text" :placeholder="thread.length ? 'Ask a follow-up question…' : 'Type what you think…'" aria-label="Message the tutor" maxlength="1500" />
+        <div v-if="tutorLimitReached" class="sx-panel-foot limit">
+          <p>The tutor takes {{ TUTOR_TURNS }} replies per question. Close this panel and tap <strong>Show answer</strong>.</p>
+        </div>
+        <form v-else class="sx-panel-foot" @submit.prevent="askTutor">
+          <input ref="tutorEl" v-model="tutorInput" type="text" :placeholder="thread.length ? 'Reply to the tutor…' : 'Type what you think…'" aria-label="Message the tutor" maxlength="1500" />
           <button class="send" type="submit" :disabled="!tutorInput.trim() || thinking" aria-label="Send"><ArrowUp :size="22" /></button>
+          <small class="turns">{{ tutorTurnsUsed ? `Reply ${Math.min(tutorTurnsUsed + 1, TUTOR_TURNS)} of ${TUTOR_TURNS}. ` : '' }}Press Enter or the arrow to send.</small>
         </form>
       </aside>
     </template>
@@ -240,6 +244,10 @@ const tutorInput = ref('')
 const panelOpen = ref(false)
 const bodyEl = ref(null)
 const readyToReveal = ref(false)
+const TUTOR_TURNS = 3 // keep in step with MAX_PROBE_TURNS on the server
+const tutorEl = ref(null)
+const tutorTurnsUsed = computed(() => thread.value.filter((t) => t.role !== 'tutor').length)
+const tutorLimitReached = computed(() => tutorTurnsUsed.value >= TUTOR_TURNS)
 const deeperOpen = ref(false)
 const deeperAnswer = ref(false)
 const unsent = ref(0)
@@ -300,6 +308,7 @@ const getHint = () => {
 const openTutor = () => {
   panelOpen.value = !panelOpen.value
   if (panelOpen.value && !thread.value.length && !tutorInput.value && attempt.value.trim()) tutorInput.value = attempt.value.trim()
+  if (panelOpen.value) nextTick(() => tutorEl.value?.focus())
 }
 
 const askTutor = async () => {
@@ -391,6 +400,8 @@ onUnmounted(() => {
 .run { display: grid; gap: 16px; margin-bottom: 24px; }
 .run .sx-q { margin: 0; }
 .run .sx-me p { margin: 0; }
+.sx-panel-foot.limit p { margin: 0; font-size: 14px; color: var(--sx-muted); }
+.sx-panel-foot .turns { flex-basis: 100%; color: var(--sx-muted); font-size: 12px; }
 .reveal { background: var(--sx-primary-soft); color: var(--sx-primary-ink); border-radius: 12px; padding: 16px 20px; }
 .rhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .hear { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px 0; color: var(--sx-primary-ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
