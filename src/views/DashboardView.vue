@@ -45,7 +45,7 @@
 
     <div v-else-if="!loading && !error" class="sx-card empty">
       <h2>No study sets yet</h2>
-      <p class="sx-muted">Upload your lecture notes, slides or past questions. SocraSeek turns them into questions with hints and follow-ups.</p>
+      <p class="sx-muted">Upload your lecture notes as a PDF or DOCX, plus past questions if you have them. SocraSeek turns them into questions with hints and follow-ups.</p>
       <router-link to="/upload" class="sx-btn primary big">Create your first study set</router-link>
     </div>
 
@@ -88,9 +88,12 @@ const confirmId = ref(null)
 const deleting = ref(null)
 
 const summaryById = computed(() => Object.fromEntries(summary.value.map((s) => [s.document_id, s])))
-const totalDue = computed(() => summary.value.reduce((n, s) => n + s.due, 0))
-const nextDue = computed(() => [...summary.value].sort((a, b) => b.due - a.due)[0])
 const completed = computed(() => documents.value.filter((d) => d.status === 'COMPLETED'))
+// The server summary can also hold community sets you have studied, which this page does not list.
+// The header counts only the sets on screen, so it always adds up to the cards below it.
+const shownSummary = computed(() => completed.value.map((d) => summaryById.value[d.id]).filter(Boolean))
+const totalDue = computed(() => shownSummary.value.reduce((n, s) => n + (s.due || 0), 0))
+const nextDue = computed(() => [...shownSummary.value].sort((a, b) => b.due - a.due).find((s) => s.due > 0))
 const readyCount = computed(() => completed.value.length)
 const totalQuestions = computed(() => completed.value.reduce((n, d) => n + (d.card_count || 0), 0))
 
@@ -127,6 +130,11 @@ onMounted(reload)
 .stats { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0 0; color: var(--sx-muted); font-size: 16px; line-height: 24px; }
 .top > div:first-child { flex: 1 1 360px; min-width: 0; }
 .top > .sx-row { flex: none; flex-wrap: nowrap; }
+.top .sx-row .sx-btn { white-space: nowrap; }
+@media (max-width: 380px) {
+  .top .sx-row { flex-direction: column; align-items: stretch; }
+  .top .sx-row .sx-btn { width: 100%; flex: none; }
+}
 .stats i { font-style: normal; }
 .stats .due { color: var(--sx-primary); font-weight: 500; text-decoration: none; }
 .stats .due:hover { text-decoration: underline; }

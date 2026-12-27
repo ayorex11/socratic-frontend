@@ -125,7 +125,7 @@
         <button class="sx-btn primary big" @click="revealed = true">Reveal answer</button>
       </div>
       <template v-else>
-        <div class="howdid"><span class="sx-muted">How did you do?</span><span class="sx-label">Press 1, 2, or 3</span></div>
+        <div class="howdid"><span class="sx-muted">How did you do?</span><span class="sx-label kbd-hint">Press 1, 2, or 3</span></div>
         <div class="sx-grades">
           <button class="sx-btn got" @click="grade('got')"><span class="num">1</span> Got it</button>
           <button class="sx-btn partial" @click="grade('partial')"><span class="num">2</span> Partly</button>

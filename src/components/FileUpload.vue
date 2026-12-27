@@ -1,194 +1,106 @@
 <template>
-  <div class="file-upload-container">
-    <div class="upload-card">
-      <div class="upload-header">
-        <h1>Create a study set</h1>
-        <p>Upload your notes. SocraSeek turns them into questions you can answer, with hints and follow-ups. If your notes are already Q&amp;A, they're kept as they are.</p>
+  <div class="sx-page narrow">
+    <router-link to="/dashboard" class="sx-back"><ArrowLeft :size="20" /> Dashboard</router-link>
+    <header class="intro">
+      <h1>Create a study set</h1>
+      <p class="sx-muted">
+        Upload your notes. SocraSeek turns them into questions you can answer, with hints and follow-ups. If your
+        notes are already Q&amp;A, they're kept as they are.
+      </p>
+    </header>
+
+    <form class="sx-card form" @submit.prevent="handleUpload">
+      <div class="sx-field">
+        <label class="lab" for="set-title">Title</label>
+        <input id="set-title" v-model="form.document_title" type="text" placeholder="e.g. CYB 406 Cyber Law" required maxlength="200" :disabled="uploading" />
       </div>
 
-      <form @submit.prevent="handleUpload" class="upload-form">
-        <!-- Document Title -->
-        <div class="input-group">
-          <label>Title *</label>
-          <input
-            v-model="form.document_title"
-            type="text"
-            placeholder="e.g. CYB 406 Cyber Law"
-            required
-            :disabled="uploading"
-          />
-        </div>
-
-        <!-- Study Material Upload -->
-        <div class="file-input-group">
-          <label>Study Material *</label>
-          <div
-            class="file-dropzone"
-            :class="{
-              'drag-over': dragOver.study,
-              'has-file': form.study_material,
-              uploading: uploading,
-            }"
-            @dragover.prevent="handleDragOver('study')"
-            @dragleave.prevent="handleDragLeave('study')"
-            @drop.prevent="handleFileDrop($event, 'study')"
-            @click="triggerFileInput('study')"
-          >
-            <div class="dropzone-content">
-              <div class="file-icon">📄</div>
-              <p class="dropzone-text">
-                {{ getFileName('study') }}
-              </p>
-              <p class="file-requirements">PDF or DOCX documents only</p>
-              <input
-                type="file"
-                ref="studyInput"
-                @change="handleFileSelect($event, 'study')"
-                accept=".pdf,.docx"
-                :disabled="uploading"
-                hidden
-              />
-              <button
-                type="button"
-                @click.stop="triggerFileInput('study')"
-                class="browse-btn"
-                :disabled="uploading"
-              >
-                {{ form.study_material ? 'Change File' : 'Browse Files' }}
-              </button>
-            </div>
-          </div>
-          <div v-if="form.study_material" class="file-preview">
-            <span class="file-name">{{ form.study_material.name }}</span>
-            <span class="file-size">({{ formatFileSize(form.study_material.size) }})</span>
-            <button
-              type="button"
-              @click="removeFile('study')"
-              class="remove-file"
-              :disabled="uploading"
-            >
-              ×
-            </button>
-          </div>
-        </div>
-
-        <!-- Past Questions Upload (Optional) -->
-        <div class="file-input-group">
-          <label>Past Questions (Optional)</label>
-          <div
-            class="file-dropzone"
-            :class="{
-              'drag-over': dragOver.pastQuestions,
-              'has-file': form.past_questions,
-              uploading: uploading,
-            }"
-            @dragover.prevent="handleDragOver('pastQuestions')"
-            @dragleave.prevent="handleDragLeave('pastQuestions')"
-            @drop.prevent="handleFileDrop($event, 'pastQuestions')"
-            @click="triggerFileInput('pastQuestions')"
-          >
-            <div class="dropzone-content">
-              <div class="file-icon">❓</div>
-              <p class="dropzone-text">
-                {{ getFileName('pastQuestions') }}
-              </p>
-              <p class="file-requirements">PDF, DOCX, JPG, JPEG, or PNG files</p>
-              <input
-                type="file"
-                ref="pastQuestionsInput"
-                @change="handleFileSelect($event, 'pastQuestions')"
-                accept=".pdf,.docx,.jpg,.jpeg,.png"
-                :disabled="uploading"
-                hidden
-              />
-              <button
-                type="button"
-                @click.stop="triggerFileInput('pastQuestions')"
-                class="browse-btn"
-                :disabled="uploading"
-              >
-                {{ form.past_questions ? 'Change File' : 'Browse Files' }}
-              </button>
-            </div>
-          </div>
-          <div v-if="form.past_questions" class="file-preview">
-            <span class="file-name">{{ form.past_questions.name }}</span>
-            <span class="file-size">({{ formatFileSize(form.past_questions.size) }})</span>
-            <button
-              type="button"
-              @click="removeFile('pastQuestions')"
-              class="remove-file"
-              :disabled="uploading"
-            >
-              ×
-            </button>
-          </div>
-        </div>
-
-        <!-- Upload Progress -->
-        <div v-if="uploading" class="upload-progress">
-          <div class="progress-header">
-            <span>Uploading…</span>
-            <span>{{ uploadProgress }}%</span>
-          </div>
-          <div class="progress-bar">
-            <div class="progress-fill" :style="{ width: uploadProgress + '%' }"></div>
-          </div>
-          <p class="progress-text">{{ progressMessage }}</p>
-        </div>
-
-        <!-- Success Message -->
-        <div v-if="success" class="success-message">
-          {{ success }}
-        </div>
-
-        <!-- Error Message -->
-        <div v-if="error" class="error-message">
-          {{ error }}
-          <div v-if="isGenerationLimitError" class="upgrade-prompt">
-            <p>You've used your 3 free study sets.</p>
-            <router-link to="/pricing" class="upgrade-link">Upgrade to Premium</router-link>
-          </div>
-        </div>
-
-        <!-- Use Premium Generation Toggle -->
-        <div v-if="!userStore.user?.premium_user" class="premium-toggle-group">
-          <label class="premium-checkbox-label">
-            <input
-              type="checkbox"
-              v-model="usePremium"
-              :disabled="premiumCredits <= 0 || uploading"
-            />
-            <span class="toggle-text">Make this a deep set (costs 1 credit)</span>
-            <span class="credit-balance"> (Balance: {{ premiumCredits }}) </span>
-          </label>
-          <p class="premium-toggle-hint" v-if="premiumCredits <= 0">
-            You have no premium credits.
-            <router-link to="/pricing">Buy a deep-set credit</router-link> for a deep set: up to 300
-            questions from much longer notes.
-          </p>
-        </div>
-
-        <!-- Submit Button -->
-        <button
-          type="submit"
-          :disabled="!canSubmit || uploading"
-          class="upload-btn"
-          :title="!canSubmit ? 'Please fill in document title and upload study material' : ''"
+      <div class="sx-field">
+        <span class="lab" id="lab-study">Study material</span>
+        <div
+          class="drop"
+          :class="{ over: dragOver.study, has: form.study_material, busy: uploading }"
+          role="button"
+          tabindex="0"
+          aria-labelledby="lab-study"
+          @dragover.prevent="handleDragOver('study')"
+          @dragleave.prevent="handleDragLeave('study')"
+          @drop.prevent="handleFileDrop($event, 'study')"
+          @click="triggerFileInput('study')"
+          @keydown.enter.prevent="onDropKey('study')"
+          @keydown.space.prevent="onDropKey('study')"
         >
-          {{ uploading ? 'Processing...' : 'Generate Study Materials' }}
-        </button>
-
-        <!-- Premium Badge for Free Users -->
-        <div v-if="!userStore.user?.premium_user" class="free-user-notice">
-          <div class="premium-badge">Free</div>
-          <p>You have {{ remainingGenerations }} free study sets left.</p>
-          <p v-if="premiumCredits > 0" class="premium-credits-notice">
-            You also have {{ premiumCredits }} premium credit(s) available.
-          </p>
+          <FileText :size="32" class="ic" aria-hidden="true" />
+          <p class="dt">{{ form.study_material ? form.study_material.name : 'Drop your notes here, or choose a file' }}</p>
+          <small>PDF or DOCX, up to 10 MB</small>
+          <input type="file" ref="studyInput" @change="handleFileSelect($event, 'study')" accept=".pdf,.docx" :disabled="uploading" hidden />
+          <span class="sx-btn sm pick" aria-hidden="true"><Upload :size="18" /> {{ form.study_material ? 'Change file' : 'Choose file' }}</span>
         </div>
-      </form>
-    </div>
+        <div v-if="form.study_material" class="picked">
+          <span class="fn">{{ form.study_material.name }}</span>
+          <span class="fs">{{ formatFileSize(form.study_material.size) }}</span>
+          <button type="button" class="rm" aria-label="Remove study material" :disabled="uploading" @click="removeFile('study')"><X :size="18" /></button>
+        </div>
+      </div>
+
+      <div class="sx-field">
+        <span class="lab" id="lab-past">Past questions <span class="opt">(optional)</span></span>
+        <div
+          class="drop"
+          :class="{ over: dragOver.pastQuestions, has: form.past_questions, busy: uploading }"
+          role="button"
+          tabindex="0"
+          aria-labelledby="lab-past"
+          @dragover.prevent="handleDragOver('pastQuestions')"
+          @dragleave.prevent="handleDragLeave('pastQuestions')"
+          @drop.prevent="handleFileDrop($event, 'pastQuestions')"
+          @click="triggerFileInput('pastQuestions')"
+          @keydown.enter.prevent="onDropKey('pastQuestions')"
+          @keydown.space.prevent="onDropKey('pastQuestions')"
+        >
+          <FileQuestion :size="32" class="ic" aria-hidden="true" />
+          <p class="dt">{{ form.past_questions ? form.past_questions.name : 'Drop past questions here, or choose a file' }}</p>
+          <small>PDF, DOCX, JPG or PNG, up to 10 MB</small>
+          <input type="file" ref="pastQuestionsInput" @change="handleFileSelect($event, 'pastQuestions')" accept=".pdf,.docx,.jpg,.jpeg,.png" :disabled="uploading" hidden />
+          <span class="sx-btn sm pick" aria-hidden="true"><Upload :size="18" /> {{ form.past_questions ? 'Change file' : 'Choose file' }}</span>
+        </div>
+        <div v-if="form.past_questions" class="picked">
+          <span class="fn">{{ form.past_questions.name }}</span>
+          <span class="fs">{{ formatFileSize(form.past_questions.size) }}</span>
+          <button type="button" class="rm" aria-label="Remove past questions" :disabled="uploading" @click="removeFile('pastQuestions')"><X :size="18" /></button>
+        </div>
+      </div>
+
+      <div v-if="!userStore.user?.premium_user" class="sx-field deep">
+        <label class="check">
+          <input type="checkbox" v-model="usePremium" :disabled="premiumCredits <= 0 || uploading" />
+          <span>Make this a deep set <small>(costs 1 credit · balance {{ premiumCredits }})</small></span>
+        </label>
+        <small v-if="premiumCredits <= 0">
+          You have no credits. <router-link to="/pricing">Buy a credit</router-link> for a deep set: up to 300 questions from much longer notes.
+        </small>
+      </div>
+
+      <div v-if="uploading" class="progress" role="status">
+        <div class="ph"><span>Processing your document…</span><span>{{ uploadProgress }}%</span></div>
+        <div class="sx-progress"><i :style="{ width: uploadProgress + '%' }"></i></div>
+        <small>{{ progressMessage }}</small>
+      </div>
+
+      <div v-if="success" class="sx-notice ok" role="status">{{ success }}</div>
+      <div v-if="error" class="sx-notice err" role="alert">
+        {{ error }}
+        <span v-if="isGenerationLimitError"> <router-link to="/pricing">See plans</router-link></span>
+      </div>
+
+      <button type="submit" class="sx-btn primary big go" :disabled="!canSubmit || uploading" :title="!canSubmit ? 'Add a title and your study material first' : ''">
+        {{ uploading ? 'Processing…' : 'Generate study set' }}
+      </button>
+
+      <p v-if="!userStore.user?.premium_user" class="left sx-muted">
+        {{ remainingGenerations }} free study sets left<span v-if="premiumCredits > 0"> · {{ premiumCredits }} credit{{ premiumCredits === 1 ? '' : 's' }} available</span>.
+      </p>
+    </form>
   </div>
 </template>
 
@@ -197,6 +109,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { api, errorMessage, ApiError } from '@/api/http'
+import { ArrowLeft, FileText, FileQuestion, Upload, X } from 'lucide-vue-next'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -250,16 +163,6 @@ const refreshUserData = async () => {
 }
 
 // Helper methods
-const getFileName = (field) => {
-  const file = form.value[field === 'study' ? 'study_material' : 'past_questions']
-  if (file) {
-    return file.name
-  }
-  return field === 'study'
-    ? 'Drop your study material here or click to browse'
-    : 'Drop past questions here or click to browse'
-}
-
 const formatFileSize = (bytes) => {
   if (bytes === 0) return '0 Bytes'
   const k = 1024
@@ -268,20 +171,17 @@ const formatFileSize = (bytes) => {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
 }
 
+const onDropKey = (field) => triggerFileInput(field)
 const triggerFileInput = (field) => {
   if (uploading.value) return
 
   if (field === 'study') {
     if (studyInput.value) {
       studyInput.value.click()
-    } else {
-      console.error('Study input ref is not available')
     }
   } else {
     if (pastQuestionsInput.value) {
       pastQuestionsInput.value.click()
-    } else {
-      console.error('Past questions input ref is not available')
     }
   }
 }
@@ -308,18 +208,13 @@ const handleFileDrop = (event, field) => {
 }
 
 const handleFileSelect = (event, field) => {
-  console.log('File select event triggered for:', field)
   const files = event.target.files
-  console.log('Files selected:', files)
   if (files && files.length > 0) {
     handleFile(files[0], field)
-  } else {
-    console.warn('No files selected')
   }
 }
 
 const handleFile = (file, field) => {
-  console.log('Handling file:', file.name, 'for field:', field)
 
   // Validate file type
   const validTypes = {
@@ -328,11 +223,9 @@ const handleFile = (file, field) => {
   }
 
   const fileExtension = '.' + file.name.split('.').pop().toLowerCase()
-  console.log('File extension:', fileExtension)
 
   if (!validTypes[field].includes(fileExtension)) {
     const errorMsg = `Invalid file type. Allowed types: ${validTypes[field].join(', ')}`
-    console.error(errorMsg)
     error.value = errorMsg
     return
   }
@@ -340,7 +233,6 @@ const handleFile = (file, field) => {
   // Validate file size (10MB limit)
   if (file.size > 10 * 1024 * 1024) {
     const errorMsg = 'File size must be less than 10MB'
-    console.error(errorMsg)
     error.value = errorMsg
     return
   }
@@ -348,15 +240,12 @@ const handleFile = (file, field) => {
   // Store file
   if (field === 'study') {
     form.value.study_material = file
-    console.log('Study material set:', form.value.study_material.name)
   } else {
     form.value.past_questions = file
-    console.log('Past questions set:', form.value.past_questions.name)
   }
 
   error.value = ''
   success.value = ''
-  console.log('File successfully added')
 }
 
 const removeFile = (field) => {
@@ -366,13 +255,11 @@ const removeFile = (field) => {
       if (studyInput.value) {
         studyInput.value.value = ''
       }
-      console.log('Study material removed')
     } else {
       form.value.past_questions = null
       if (pastQuestionsInput.value) {
         pastQuestionsInput.value.value = ''
       }
-      console.log('Past questions removed')
     }
   }
 }
@@ -450,515 +337,35 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.file-upload-container {
-  padding: clamp(16px, 4vw, 40px) clamp(8px, 2vw, 20px);
-  min-height: calc(100vh - 70px);
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-}
-
-.upload-card {
-  background: white;
-  padding: clamp(20px, 5vw, 40px);
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-  max-width: min(600px, 96vw);
-  margin: 0 auto;
-}
-
-.upload-header {
-  text-align: center;
-  margin-bottom: clamp(24px, 5vw, 40px);
-}
-
-.upload-header h1 {
-  color: #2c3e50;
-  font-size: clamp(1.8rem, 6vw, 2.5rem);
-  margin-bottom: clamp(8px, 2vw, 10px);
-  line-height: 1.2;
-}
-
-.upload-header p {
-  color: #5a6c7d;
-  font-size: clamp(0.95rem, 3vw, 1.1rem);
-  line-height: 1.4;
-}
-
-.input-group {
-  margin-bottom: clamp(20px, 4vw, 30px);
-}
-
-label {
-  display: block;
-  margin-bottom: clamp(6px, 1.5vw, 8px);
-  color: #2c3e50;
-  font-weight: 600;
-  font-size: clamp(0.9rem, 3vw, 1rem);
-}
-
-input[type='text'] {
-  width: 100%;
-  padding: clamp(10px, 2.5vw, 12px) clamp(12px, 3vw, 16px);
-  border: 2px solid #ecf0f1;
-  border-radius: 8px;
-  font-size: clamp(0.9rem, 3vw, 1rem);
-  transition: all 0.3s ease;
-  min-height: 48px;
-}
-
-input[type='text']:focus {
-  outline: none;
-  border-color: #27ae60;
-  box-shadow: 0 0 0 3px rgba(39, 174, 96, 0.1);
-}
-
-input[type='text']:disabled {
-  background-color: #f5f5f5;
-  cursor: not-allowed;
-}
-
-.file-input-group {
-  margin-bottom: clamp(20px, 4vw, 30px);
-}
-
-.file-dropzone {
-  border: 2px dashed #bdc3c7;
-  border-radius: 8px;
-  padding: clamp(20px, 4vw, 40px) clamp(12px, 3vw, 20px);
-  text-align: center;
-  transition: all 0.3s ease;
-  cursor: pointer;
-  min-height: 140px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.file-dropzone:hover:not(.uploading) {
-  border-color: #27ae60;
-  background-color: #f8f9fa;
-}
-
-.file-dropzone.drag-over {
-  border-color: #27ae60;
-  background-color: #e8f6ef;
-}
-
-.file-dropzone.has-file {
-  border-color: #27ae60;
-  background-color: #e8f6ef;
-}
-
-.file-dropzone.uploading {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.dropzone-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: clamp(6px, 1.5vw, 10px);
-  width: 100%;
-}
-
-.file-icon {
-  font-size: clamp(2rem, 8vw, 3rem);
-  margin-bottom: clamp(6px, 1.5vw, 10px);
-}
-
-.dropzone-text {
-  color: #2c3e50;
-  font-weight: 500;
-  margin: 0;
-  font-size: clamp(0.85rem, 3vw, 0.95rem);
-  line-height: 1.4;
-  word-break: break-word;
-}
-
-.file-requirements {
-  color: #7f8c8d;
-  font-size: clamp(0.75rem, 2.5vw, 0.9rem);
-  margin: 0;
-  line-height: 1.3;
-}
-
-.browse-btn {
-  padding: clamp(8px, 2vw, 10px) clamp(12px, 3vw, 20px);
-  background: #27ae60;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  font-size: clamp(0.8rem, 2.5vw, 0.9rem);
-  min-height: 40px;
-  min-width: 120px;
-}
-
-.browse-btn:hover:not(:disabled) {
-  background: #219a52;
-  transform: translateY(-1px);
-}
-
-.browse-btn:disabled {
-  background: #95a5a6;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.file-preview {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: #f8f9fa;
-  padding: clamp(8px, 2vw, 12px) clamp(12px, 3vw, 16px);
-  border-radius: 6px;
-  margin-top: clamp(6px, 1.5vw, 10px);
-  gap: clamp(6px, 1.5vw, 10px);
-  flex-wrap: wrap;
-}
-
-.file-name {
-  color: #2c3e50;
-  font-weight: 500;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: clamp(0.8rem, 2.5vw, 0.9rem);
-  min-width: 0;
-}
-
-.file-size {
-  color: #7f8c8d;
-  font-size: clamp(0.75rem, 2.5vw, 0.85rem);
-  white-space: nowrap;
-}
-
-.remove-file {
-  background: #e74c3c;
-  color: white;
-  border: none;
-  border-radius: 50%;
-  width: clamp(20px, 5vw, 24px);
-  height: clamp(20px, 5vw, 24px);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: clamp(1rem, 3vw, 1.2rem);
-  line-height: 1;
-  flex-shrink: 0;
-  min-width: 20px;
-}
-
-.remove-file:hover:not(:disabled) {
-  background: #c0392b;
-}
-
-.remove-file:disabled {
-  background: #95a5a6;
-  cursor: not-allowed;
-}
-
-.upload-progress {
-  background: #f8f9fa;
-  padding: clamp(16px, 3vw, 20px);
-  border-radius: 8px;
-  margin: clamp(20px, 4vw, 30px) 0;
-}
-
-.progress-header {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: clamp(8px, 2vw, 10px);
-  font-weight: 500;
-  color: #2c3e50;
-  font-size: clamp(0.85rem, 3vw, 0.95rem);
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.progress-bar {
-  background: #ecf0f1;
-  border-radius: 10px;
-  height: 6px;
-  overflow: hidden;
-}
-
-.progress-fill {
-  background: #27ae60;
-  height: 100%;
-  transition: width 0.3s ease;
-  border-radius: 10px;
-}
-
-.progress-text {
-  margin: clamp(8px, 2vw, 10px) 0 0 0;
-  color: #5a6c7d;
-  font-size: clamp(0.8rem, 2.5vw, 0.9rem);
-  text-align: center;
-}
-
-.success-message {
-  background: #d4edda;
-  color: #155724;
-  padding: clamp(12px, 3vw, 16px);
-  border-radius: 8px;
-  margin: clamp(16px, 3vw, 20px) 0;
-  text-align: center;
-  border: 1px solid #c3e6cb;
-  font-size: clamp(0.85rem, 3vw, 0.95rem);
-}
-
-.error-message {
-  background: #ffeaea;
-  color: #e74c3c;
-  padding: clamp(12px, 3vw, 16px);
-  border-radius: 8px;
-  margin: clamp(16px, 3vw, 20px) 0;
-  text-align: center;
-  border: 1px solid #ffcdd2;
-  font-size: clamp(0.85rem, 3vw, 0.95rem);
-}
-
-.upgrade-prompt {
-  margin-top: clamp(8px, 2vw, 10px);
-  padding-top: clamp(8px, 2vw, 10px);
-  border-top: 1px solid #ffcdd2;
-}
-
-.upgrade-link {
-  color: #27ae60;
-  font-weight: 600;
-  text-decoration: none;
-  font-size: clamp(0.85rem, 3vw, 0.95rem);
-}
-
-.upgrade-link:hover {
-  text-decoration: underline;
-}
-
-.premium-toggle-group {
-  margin: clamp(16px, 3vw, 20px) 0;
-  padding: clamp(12px, 3vw, 16px);
-  background: #fdf2e9;
-  border: 1px solid #e67e22;
-  border-radius: 8px;
-}
-
-.premium-checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  color: #d35400;
-  font-weight: 600;
-  margin: 0;
-}
-
-.premium-checkbox-label input[type='checkbox'] {
-  width: 18px;
-  height: 18px;
-  cursor: pointer;
-}
-
-.credit-balance {
-  font-weight: normal;
-  font-size: 0.9em;
-  opacity: 0.9;
-}
-
-.premium-toggle-hint {
-  font-size: 0.85rem;
-  color: #d35400;
-  margin: 8px 0 0 28px;
-}
-
-.premium-toggle-hint a {
-  color: #e67e22;
-  text-decoration: underline;
-  font-weight: bold;
-}
-
-.premium-credits-notice {
-  color: #e67e22;
-  font-weight: 600;
-  margin-top: 5px;
-}
-
-.upload-btn {
-  width: 100%;
-  padding: clamp(14px, 3vw, 16px);
-  background: #27ae60;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  font-size: clamp(1rem, 3.5vw, 1.1rem);
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  margin-top: clamp(16px, 3vw, 20px);
-  min-height: 54px;
-}
-
-.upload-btn:hover:not(:disabled) {
-  background: #219a52;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(39, 174, 96, 0.3);
-}
-
-.upload-btn:disabled {
-  background: #95a5a6;
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
-}
-
-.free-user-notice {
-  text-align: center;
-  margin-top: clamp(16px, 3vw, 20px);
-  padding: clamp(12px, 3vw, 15px);
-  background: #fff3cd;
-  border: 1px solid #ffeaa7;
-  border-radius: 6px;
-}
-
-.premium-badge {
-  display: inline-block;
-  background: #27ae60;
-  color: white;
-  padding: clamp(3px, 1vw, 4px) clamp(8px, 2vw, 12px);
-  border-radius: 20px;
-  font-size: clamp(0.7rem, 2.5vw, 0.8rem);
-  font-weight: 600;
-  margin-bottom: clamp(6px, 1.5vw, 8px);
-}
-
-.free-user-notice p {
-  margin: 0;
-  color: #856404;
-  font-size: clamp(0.8rem, 2.5vw, 0.9rem);
-  line-height: 1.4;
-}
-
-/* Mobile-specific optimizations */
-@media (max-width: 480px) {
-  .file-upload-container {
-    padding: 12px 6px;
-  }
-
-  .upload-card {
-    padding: 16px 12px;
-    border-radius: 10px;
-  }
-
-  .file-dropzone {
-    padding: 24px 12px;
-    min-height: 120px;
-  }
-
-  .file-preview {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-  }
-
-  .file-name {
-    white-space: normal;
-    word-break: break-word;
-  }
-}
-
-/* Tablet optimizations */
-@media (min-width: 768px) {
-  .file-upload-container {
-    padding: 24px 16px;
-  }
-
-  .upload-card {
-    padding: 32px;
-  }
-
-  .file-preview {
-    flex-wrap: nowrap;
-  }
-}
-
-/* Large desktop enhancements */
-@media (min-width: 1200px) {
-  .upload-card {
-    padding: 48px;
-  }
-}
-
-/* Reduced motion for accessibility */
-@media (prefers-reduced-motion: reduce) {
-  .upload-btn,
-  .browse-btn,
-  .remove-file {
-    transition: none;
-  }
-
-  .upload-btn:hover:not(:disabled),
-  .browse-btn:hover:not(:disabled) {
-    transform: none;
-  }
-}
-
-/* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .upload-card {
-    background: #1a1a1a;
-    color: #ffffff;
-  }
-
-  .upload-header h1,
-  label,
-  .dropzone-text,
-  .file-name {
-    color: #ffffff;
-  }
-
-  .upload-header p,
-  .file-requirements,
-  .progress-text,
-  .free-user-notice p {
-    color: #cccccc;
-  }
-
-  input[type='text'] {
-    background: #2d2d2d;
-    border-color: #444;
-    color: #ffffff;
-  }
-
-  input[type='text']:focus {
-    border-color: #27ae60;
-    background: #2d2d2d;
-  }
-
-  .file-dropzone {
-    border-color: #444;
-    background: #2d2d2d;
-  }
-
-  .file-dropzone:hover:not(.uploading) {
-    border-color: #27ae60;
-    background: #2a2a2a;
-  }
-
-  .file-preview {
-    background: #2d2d2d;
-  }
-
-  .upload-progress {
-    background: #2d2d2d;
-  }
-
-  .progress-bar {
-    background: #444;
-  }
-}
+.intro { margin: 16px 0 24px; }
+.intro h1 { font-size: 24px; line-height: 34px; font-weight: 600; margin: 0 0 4px; }
+.intro p { margin: 0; }
+.form { display: grid; gap: 0; }
+.sx-field input[type='text'] { width: 100%; box-sizing: border-box; min-height: 48px; border: 0; border-radius: 12px; padding: 0 16px; font: inherit; font-size: 16px; background: var(--sx-well); color: var(--sx-ink); }
+.sx-field input[type='text']:focus-visible { outline: 2px solid var(--sx-primary); }
+.opt { color: var(--sx-muted); font-weight: 400; }
+.drop { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 24px 16px; border: 2px dashed #cbd5e1; border-radius: 16px; background: var(--sx-well); color: var(--sx-ink); cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+.drop:hover, .drop.over { border-color: var(--sx-primary); background: var(--sx-primary-soft); }
+.drop:focus-visible { outline: 3px solid #86efac; outline-offset: 2px; }
+.drop.has { border-style: solid; border-color: var(--sx-primary); background: var(--sx-primary-soft); }
+.drop.busy { opacity: 0.6; cursor: not-allowed; }
+.drop .ic { color: var(--sx-primary); }
+.drop .dt { margin: 4px 0 0; font-weight: 500; overflow-wrap: anywhere; }
+.drop .pick { margin-top: 12px; pointer-events: none; }
+.picked { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--sx-muted); }
+.picked .fn { color: var(--sx-ink); font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
+.picked .fs { white-space: nowrap; }
+.picked .rm { margin-left: auto; flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--sx-muted); cursor: pointer; }
+.picked .rm:hover:not(:disabled) { background: var(--sx-well); color: var(--sx-red-ink); }
+.deep .check { display: flex; gap: 12px; align-items: flex-start; font-weight: 500; cursor: pointer; }
+.deep input[type='checkbox'] { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--sx-primary); flex: none; }
+.deep .check small { font-weight: 400; color: var(--sx-muted); }
+.deep a, .intro a, .sx-notice a { color: var(--sx-primary-ink); font-weight: 600; }
+.progress { display: grid; gap: 8px; margin-bottom: 24px; font-size: 14px; }
+.progress .ph { display: flex; justify-content: space-between; font-weight: 500; }
+.progress .sx-progress { margin-bottom: 0; }
+.progress small { color: var(--sx-muted); }
+.sx-notice { margin-bottom: 16px; }
+.go { width: 100%; }
+.left { text-align: center; font-size: 14px; margin: 16px 0 0; }
 </style>

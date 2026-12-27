@@ -833,64 +833,7 @@ onMounted(() => {
 }
 
 /* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .pricing {
-    background: #1a1a1a;
-  }
 
-  .pricing-header h1,
-  .feature-comparison h3,
-  .payment-methods-info h3,
-  .plan-header h3,
-  .feature-name,
-  .feature-label {
-    color: #ffffff;
-  }
-
-  .pricing-header p,
-  .features-list li,
-  .plan-feature,
-  .methods-list span {
-    color: #cccccc;
-  }
-
-  .pricing-card,
-  .comparison-card,
-  .comparison-table-desktop,
-  .payment-methods-info {
-    background: #2d2d2d;
-    color: #ffffff;
-  }
-
-  .features-list li,
-  .comparison-item {
-    border-bottom-color: #444;
-  }
-
-  .features-list li strong {
-    color: #ffffff;
-  }
-
-  .comparison-row:nth-child(even),
-  .comparison-item:nth-child(even) {
-    background: #3d3d3d;
-  }
-
-  .methods-list span {
-    background: #3d3d3d;
-    border-color: #555;
-  }
-
-  .plan-button.secondary {
-    border-color: #27ae60;
-    color: #27ae60;
-  }
-
-  .plan-button.secondary:hover:not(:disabled) {
-    background: #27ae60;
-    color: #ffffff;
-  }
-}
 
 /* High contrast mode */
 @media (prefers-contrast: high) {

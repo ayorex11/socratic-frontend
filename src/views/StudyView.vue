@@ -75,7 +75,7 @@
             <div class="reveal">
               <div class="rhead">
                 <span class="sx-label" style="color: var(--sx-primary-ink)">Answer</span>
-                <button v-if="speech.supported" type="button" class="hear" @click="hear"><Volume2 :size="18" /> Hear the answer again</button>
+                <button v-if="speech.supported" type="button" class="hear" @click="hear"><Volume2 :size="18" /> <span class="hear-long">Hear the answer again</span><span class="hear-short">Hear again</span></button>
               </div>
               <AnswerText :text="current.answer" class="flat" />
             </div>
@@ -101,7 +101,7 @@
         <template v-else>
           <div class="howdid">
             <span class="sx-muted">How did you do?</span>
-            <span class="sx-label">Press 1, 2, or 3</span>
+            <span class="sx-label kbd-hint">Press 1, 2, or 3</span>
           </div>
           <div class="sx-grades">
             <button class="sx-btn got" @click="grade('got')"><span class="num">1</span> Got it</button>
@@ -185,7 +185,7 @@
         <form v-else class="sx-panel-foot" @submit.prevent="askTutor">
           <input ref="tutorEl" v-model="tutorInput" type="text" :placeholder="thread.length ? 'Reply to the tutor…' : 'Type what you think…'" aria-label="Message the tutor" maxlength="1500" />
           <button class="send" type="submit" :disabled="!tutorInput.trim() || thinking" aria-label="Send"><ArrowUp :size="22" /></button>
-          <small class="turns">{{ tutorTurnsUsed ? `Reply ${Math.min(tutorTurnsUsed + 1, TUTOR_TURNS)} of ${TUTOR_TURNS}. ` : '' }}Press Enter or the arrow to send.</small>
+          <small class="turns">{{ tutorTurnsUsed ? `Reply ${Math.min(tutorTurnsUsed + 1, TUTOR_TURNS)} of ${TUTOR_TURNS}. ` : '' }}<span class="kbd-hint">Press Enter or the arrow to send.</span><span class="touch-hint">Tap the arrow to send.</span></small>
         </form>
       </aside>
     </template>
@@ -406,6 +406,9 @@ onUnmounted(() => {
 .rhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .hear { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px 0; color: var(--sx-primary-ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
 .hear:hover { text-decoration: underline; }
+.hear { flex: none; white-space: nowrap; }
+.hear-short { display: none; }
+@media (max-width: 420px) { .hear-long { display: none; } .hear-short { display: inline; } }
 .reveal :deep(.sx-answer.flat) { background: transparent; padding: 0; }
 .deeper { display: grid; gap: 12px; justify-items: start; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 24px; }

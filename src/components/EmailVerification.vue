@@ -307,29 +307,5 @@ onMounted(async () => {
 }
 
 /* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .verification-card {
-    background: #1a1a1a;
-    color: #ffffff;
-  }
 
-  .logo-section p,
-  .success-state p,
-  .error-state p,
-  .loading p {
-    color: #cccccc;
-  }
-
-  input,
-  .password-input {
-    background: #2d2d2d;
-    border-color: #444;
-    color: #ffffff;
-  }
-
-  input:focus {
-    border-color: #27ae60;
-    background: #2d2d2d;
-  }
-}
 </style>

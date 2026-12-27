@@ -1,5 +1,6 @@
 /* SocraSeek "Calm Study" design system: shared by dashboard, set, study, test, voice and browse screens. */
 :root {
+  color-scheme: light; /* the app is light-only: keeps form controls and scrollbars light on dark phones */
   --sx-bg: #f8fafc;
   --sx-card: #ffffff;
   --sx-ink: #0f172a;
@@ -185,3 +186,16 @@ textarea.sx-input:focus-visible, .sx-search input:focus-visible { outline: 2px s
 .setup, .run, .body, .done, .write, .think, .sx-grid { grid-template-columns: minmax(0, 1fr); }
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 select, textarea, input[type='text'], input[type='search'] { max-width: 100%; box-sizing: border-box; }
+
+/* narrow phones: labels and grade buttons stay on one line */
+.sx-label { white-space: nowrap; }
+.sx-grades .sx-btn { white-space: nowrap; padding: 0 8px; }
+@media (max-width: 380px) { .sx-grades { gap: 8px; } .sx-grades .sx-btn { font-size: 15px; } }
+/* keyboard hints make no sense without a keyboard */
+.touch-hint { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .kbd-hint, .sx-grades .num { display: none; }
+  .touch-hint { display: inline; }
+}
+.sx-seg button, .sx-link { white-space: nowrap; }
+@media (max-width: 380px) { .sx-seg button { padding: 0 4px; font-size: 13px; } }

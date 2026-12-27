@@ -48,12 +48,17 @@ export function useDocuments({ toast = () => {} } = {}) {
     }
   }
 
+  const isTerminal = (u) => u.status === 'COMPLETED' || u.status === 'FAILED'
   const applyUpdate = (update) => {
-    documents.value = documents.value.map((d) => (d.id === update.id ? { ...d, ...update } : d))
+    // A finishing set keeps its "processing" look until refreshOne has the real card count, so the
+    // dashboard never shows a finished set with 0 questions.
+    const u = isTerminal(update) ? { ...update, status: undefined } : update
+    const clean = Object.fromEntries(Object.entries(u).filter(([, v]) => v !== undefined))
+    documents.value = documents.value.map((d) => (d.id === update.id ? { ...d, ...clean } : d))
   }
 
   // A finished/failed set is re-read so the card count and timings are exact.
-  const refreshOne = async (id) => {
+  const refreshOne = async (id, terminal = null) => {
     try {
       const fresh = normalizeDocument(await api.get(`/documents/${id}`))
       const old = documents.value.find((d) => d.id === id)
@@ -64,7 +69,8 @@ export function useDocuments({ toast = () => {} } = {}) {
         toast(`"${fresh.title}" failed: ${fresh.error_message || 'please try again'}`, 'error')
       }
     } catch {
-      /* the next list refresh will catch up */
+      // Could not re-read the set: show the final status anyway; the next list refresh fixes the count.
+      if (terminal) documents.value = documents.value.map((d) => (d.id === id ? { ...d, ...terminal } : d))
     }
   }
 
@@ -81,7 +87,7 @@ export function useDocuments({ toast = () => {} } = {}) {
     if (sseConnected.value) return
     connectToAllDocuments(
       ({ updates }) => updates.forEach(applyUpdate),
-      (terminal) => refreshOne(terminal.id),
+      (terminal) => refreshOne(terminal.id, terminal),
       () => startPolling(),
     )
   }

@@ -183,36 +183,7 @@ const getIcon = (type) => {
 }
 
 /* Dark Mode */
-@media (prefers-color-scheme: dark) {
-  .toast {
-    background: #2d2d2d;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  }
 
-  .toast-success {
-    background: #1a3a2a;
-    color: #6bff6b;
-  }
-
-  .toast-error {
-    background: #3a1a1a;
-    color: #ff6b6b;
-  }
-
-  .toast-warning {
-    background: #3a2f1a;
-    color: #ffd700;
-  }
-
-  .toast-info {
-    background: #1a2a3a;
-    color: #6bb6ff;
-  }
-
-  .toast-close:hover {
-    background: rgba(255, 255, 255, 0.1);
-  }
-}
 
 /* Reduced Motion */
 @media (prefers-reduced-motion: reduce) {

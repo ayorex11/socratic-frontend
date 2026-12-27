@@ -326,37 +326,7 @@ h1 {
 }
 
 /* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .payment-success {
-    background: #1a1a1a;
-  }
 
-  .success-card {
-    background: #2d2d2d;
-    color: #ffffff;
-  }
-
-  .premium-features {
-    background: #3d3d3d;
-  }
-
-  .premium-features h3 {
-    color: #ffffff;
-  }
-
-  .premium-features li {
-    color: #cccccc;
-    border-bottom-color: #555;
-  }
-
-  .support-note {
-    border-top-color: #555;
-  }
-
-  .support-note p {
-    color: #cccccc;
-  }
-}
 
 /* High contrast mode */
 @media (prefers-contrast: high) {

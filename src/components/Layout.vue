@@ -563,56 +563,7 @@ onUnmounted(() => {
 }
 
 /* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .navbar {
-    background: #1a1a1a;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
-  }
 
-  .nav-link,
-  .username-link {
-    color: #ffffff;
-  }
-
-  .nav-link:hover,
-  .username-link:hover {
-    background-color: #2d2d2d;
-    color: #27ae60;
-  }
-
-  .hamburger-line {
-    background: #ffffff;
-  }
-
-  @media (max-width: 767px) {
-    .nav-links {
-      background: #1a1a1a;
-    }
-
-    .nav-link,
-    .username-link {
-      border-color: #333;
-    }
-
-    .nav-link:hover,
-    .username-link:hover {
-      background-color: #2d2d2d;
-    }
-  }
-
-  .mobile-overlay {
-    background: rgba(0, 0, 0, 0.7);
-  }
-
-  .spinner-ring {
-    border-color: #333;
-    border-top-color: #27ae60;
-  }
-
-  .spinner-text {
-    color: #adb5bd;
-  }
-}
 
 /* High contrast mode */
 @media (prefers-contrast: high) {

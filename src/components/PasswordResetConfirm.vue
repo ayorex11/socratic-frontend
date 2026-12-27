@@ -382,55 +382,7 @@ label {
 }
 
 /* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .password-reset-confirm-card {
-    background: #1a1a1a;
-    color: #ffffff;
-  }
 
-  .logo-section p {
-    color: #cccccc;
-  }
-
-  label {
-    color: #ffffff;
-  }
-
-  .password-input {
-    background: #2d2d2d;
-    border-color: #444;
-    color: #ffffff;
-  }
-
-  .password-input:focus {
-    border-color: #27ae60;
-    background: #2d2d2d;
-  }
-
-  .password-input:disabled {
-    background: #3d3d3d;
-  }
-
-  .password-toggle:hover:not(:disabled) {
-    background-color: #2d2d2d;
-  }
-
-  .error-message {
-    background: #442222;
-    border-color: #663333;
-    color: #ff6b6b;
-  }
-
-  .success-message {
-    background: #224422;
-    border-color: #336633;
-    color: #6bff6b;
-  }
-
-  .success-help {
-    color: #6bff6b;
-  }
-}
 
 /* High contrast mode */
 @media (prefers-contrast: high) {

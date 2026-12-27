@@ -364,28 +364,5 @@ const resendVerification = async () => {
 }
 
 /* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .verification-card {
-    background: #1a1a1a;
-    color: #ffffff;
-  }
 
-  .logo-section p,
-  .verification-content p,
-  .help-text {
-    color: #cccccc;
-  }
-
-  .help-text {
-    background: #2d2d2d;
-  }
-
-  .verification-content h2 {
-    color: #ffffff;
-  }
-
-  .help-text ul {
-    color: #aaaaaa;
-  }
-}
 </style>

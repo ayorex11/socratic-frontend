@@ -549,67 +549,6 @@ input:disabled {
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  .register-card {
-    background: #1a1a1a;
-    color: #ffffff;
-  }
-
-  .logo-section p,
-  .login-link {
-    color: #cccccc;
-  }
-
-  label {
-    color: #ffffff;
-  }
-
-  input {
-    background: #2d2d2d;
-    border-color: #444;
-    color: #ffffff;
-  }
-
-  input:focus {
-    border-color: #27ae60;
-    background: #2d2d2d;
-  }
-
-  input:disabled {
-    background: #3d3d3d;
-  }
-
-  .divider::before,
-  .divider::after {
-    background: #444;
-  }
-
-  .divider span {
-    background: #1a1a1a;
-    color: #cccccc;
-  }
-
-  .password-toggle:hover:not(:disabled) {
-    background-color: #2d2d2d;
-  }
-
-  .login-link a:hover {
-    background-color: #2d2d2d;
-  }
-
-  .error-message {
-    background: #442222;
-    border-color: #663333;
-    color: #ff6b6b;
-  }
-
-  .success-message {
-    background: #224422;
-    border-color: #336633;
-    color: #6bff6b;
-  }
-}
-
 @media (prefers-contrast: high) {
   .register-card {
     border: 2px solid #000;

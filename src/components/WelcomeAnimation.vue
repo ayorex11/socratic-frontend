@@ -268,16 +268,7 @@ setTimeout(() => {
 }
 
 /* Dark mode adjustments */
-@media (prefers-color-scheme: dark) {
-  .welcome-overlay {
-    background: rgba(39, 174, 96, 0.98);
-  }
 
-  .continue-btn {
-    background: #ffffff;
-    color: #27ae60;
-  }
-}
 
 /* Touch device optimizations */
 @media (hover: none) and (pointer: coarse) {
